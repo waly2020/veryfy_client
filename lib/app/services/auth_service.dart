@@ -1,0 +1,128 @@
+import 'package:flutter/foundation.dart';
+
+import 'api_client.dart';
+import 'session_manager.dart';
+
+/// Service d'authentification et de gestion des comptes clients.
+class AuthService {
+  AuthService({ApiClient? apiClient}) : _apiClient = apiClient ?? ApiClient();
+
+  final ApiClient _apiClient;
+
+  /// Connecte un client via l'endpoint `/api/auth/clients/login`.
+  ///
+  /// Retourne les informations du client et persiste le token si présent.
+  Future<Map<String, dynamic>> loginClient({
+    required String email,
+    required String password,
+  }) async {
+    debugPrint('[AuthService] POST /auth/clients/login | email=$email');
+
+    final response = await _apiClient.post(
+      '/auth/clients/login',
+      body: {
+        'email': email,
+        'password': password,
+      },
+    );
+
+    debugPrint('[AuthService] POST /auth/clients/login response: $response');
+
+    final success = response['success'] == true;
+    if (!success) {
+      final message = response['message'] ?? 'Connexion impossible';
+      throw ApiException(message: message, statusCode: 400, body: response);
+    }
+
+    final data = response['data'] as Map<String, dynamic>? ?? {};
+    final client = data['client'] as Map<String, dynamic>? ?? data;
+    final token =
+        data['token']?.toString() ?? response['token']?.toString();
+
+    if (token != null && token.isNotEmpty) {
+      await SessionManager.saveSession(token: token, user: client);
+    } else {
+      debugPrint('[AuthService] Aucun token reçu lors de la connexion.');
+    }
+
+    return client;
+  }
+
+  /// Inscrit un client en appelant l'endpoint `/api/auth/clients/register`.
+  ///
+  /// Retourne les données du client telles que renvoyées par l'API.
+  /// En cas de succès, le token d'authentification et les informations
+  /// cliente sont sauvegardés via [SessionManager].
+  Future<Map<String, dynamic>> registerClient({
+    required String nom,
+    required String prenom,
+    required String email,
+    required String password,
+    required String type,
+    String? passwordConfirmation,
+    String? telephone,
+    String? adresse,
+    String? ville,
+    String? dateNaissance,
+    int? agentId,
+  }) async {
+    final response = await _apiClient.post(
+      '/auth/clients/register',
+      body: {
+        'nom': nom,
+        'prenom': prenom,
+        'email': email,
+        'password': password,
+        'password_confirmation': passwordConfirmation ?? password,
+        'type': type,
+        if (telephone != null && telephone.isNotEmpty) 'telephone': telephone,
+        if (adresse != null && adresse.isNotEmpty) 'adresse': adresse,
+        if (ville != null && ville.isNotEmpty) 'ville': ville,
+        if (dateNaissance != null && dateNaissance.isNotEmpty) 'date_naissance': dateNaissance,
+        if (agentId != null) 'agent_id': agentId,
+      },
+    );
+
+    final success = response['success'] == true;
+    if (!success) {
+      final message = response['message'] ?? 'Impossible de créer le compte client';
+      throw ApiException(message: message, statusCode: 400, body: response);
+    }
+
+    final data = response['data'] as Map<String, dynamic>? ?? {};
+    final client = data['client'] as Map<String, dynamic>? ?? {};
+    final token = data['token']?.toString();
+
+    if (token != null && token.isNotEmpty) {
+      await SessionManager.saveSession(token: token, user: client);
+    }
+
+    return client;
+  }
+
+  /// Retourne `true` si un token d'authentification est déjà stocké.
+  Future<bool> isLoggedIn() => SessionManager.isLoggedIn();
+
+  Future<void> logout() async {
+    final token = await SessionManager.getToken();
+
+    if (token != null && token.isNotEmpty) {
+      try {
+        debugPrint('[AuthService] POST /auth/clients/logout');
+        await _apiClient.post(
+          '/auth/clients/logout',
+          headers: {'Authorization': 'Bearer $token'},
+        );
+      } on ApiException catch (e) {
+        debugPrint('[AuthService] Logout API error: ${e.message}');
+      } catch (e) {
+        debugPrint('[AuthService] Unexpected logout error: $e');
+      }
+    }
+
+    await SessionManager.clearSession();
+    debugPrint('[AuthService] Session cleared locally');
+  }
+}
+
+
