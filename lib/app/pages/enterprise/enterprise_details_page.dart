@@ -1,6 +1,13 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
+import '../../config/app_config.dart';
+import '../../services/api_client.dart';
 import '../../services/enterprise_service.dart';
+import '../../services/payment_service.dart';
+import '../../services/session_manager.dart';
+import '../payment/payment_webview_page.dart';
 import '../../styles/colors.dart';
 import '../../styles/text_styles.dart';
 import '../../styles/dimensions.dart';
@@ -31,6 +38,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
   Map<String, dynamic>? _selectedService;
   bool get _isLoading => _isLoadingDetail || _isLoadingStats;
   final _enterpriseService = EnterpriseService();
+  final _paymentService = PaymentService();
 
   @override
   void initState() {
@@ -386,20 +394,36 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
         background: Stack(
           fit: StackFit.expand,
           children: [
-            // Image de fond
-            Image.network(
-              _logoUrl ?? widget.enterpriseData['image'] as String? ?? 'https://placehold.co/400x300/FF5722/FFFFFF.png?text=${Uri.encodeComponent(_enterpriseName)}',
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) {
-                return Container(
-                  color: AppColors.primary,
-                  child: const Center(
-                    child: Icon(
-                      Icons.business,
-                      color: Colors.white,
-                      size: 80,
-                    ),
-                  ),
+            // Image de fond (logo de l'entreprise si disponible)
+            Builder(
+              builder: (context) {
+                String? imageUrl;
+                if (_logoUrl != null && _logoUrl!.isNotEmpty) {
+                  // Construire l'URL complète du logo
+                  imageUrl = _logoUrl!.startsWith('http') 
+                      ? _logoUrl 
+                      : '${AppConfig.baseUrlImage}${_logoUrl}';
+                } else {
+                  // Fallback sur l'image de l'enterpriseData ou placeholder
+                  imageUrl = widget.enterpriseData['image'] as String? ?? 
+                      'https://placehold.co/400x300/FF5722/FFFFFF.png?text=${Uri.encodeComponent(_enterpriseName)}';
+                }
+                
+                return Image.network(
+                  imageUrl!,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) {
+                    return Container(
+                      color: AppColors.primary,
+                      child: const Center(
+                        child: Icon(
+                          Icons.business,
+                          color: Colors.white,
+                          size: 80,
+                        ),
+                      ),
+                    );
+                  },
                 );
               },
             ),
@@ -828,8 +852,8 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
                         service['nom']?.toString() ?? 'Service',
                         service['description']?.toString() ?? '',
                         _formatServicePrice(service),
-                        _getServiceIcon(service['categorie']?.toString()),
-                        _getServiceColor(service['categorie']?.toString()),
+                        _getServiceIcon(service['type_service']?.toString()),
+                        _getServiceColor(service['type_service']?.toString()),
                       ),
                     )),
               const SizedBox(height: AppDimensions.spacingL),
@@ -966,25 +990,87 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
     );
   }
   
+  String _getReservationModalTitle(String? typeService) {
+    switch (typeService?.toLowerCase()) {
+      case 'vente_produit':
+        return 'Récapitulatif d\'achat';
+      case 'prise_rdv':
+        return 'Récapitulatif de réservation';
+      case 'prestation_service':
+        return 'Récapitulatif de commande';
+      default:
+        return 'Récapitulatif de réservation';
+    }
+  }
+
+  String _getReservationConfirmButtonText(String? typeService) {
+    switch (typeService?.toLowerCase()) {
+      case 'vente_produit':
+        return 'Payer maintenant';
+      case 'prise_rdv':
+        return 'Réserver maintenant';
+      case 'prestation_service':
+        return 'Commander maintenant';
+      default:
+        return 'Confirmer la réservation';
+    }
+  }
+
   Widget _buildReservationModal() {
     final service = _selectedService!;
-    final prixMin = _parseToNum(service['prix_minimum']);
-    final prixMax = _parseToNum(service['prix_maximum']);
-    final unite = service['unite_prix'] as String?;
+    final typeService = service['type_service']?.toString() ?? '';
+    final champs = _parseChampsPersonnalises(service);
     final nomService = service['nom']?.toString() ?? 'Service';
     final description = service['description']?.toString() ?? '';
     
-    String prixText;
-    if (prixMin != null && prixMax != null) {
-      if (prixMin == prixMax) {
-        prixText = '${prixMin.toStringAsFixed(0)} FCFA${unite != null ? ' / $unite' : ''}';
-      } else {
-        prixText = '${prixMin.toStringAsFixed(0)} - ${prixMax.toStringAsFixed(0)} FCFA${unite != null ? ' / $unite' : ''}';
-      }
-    } else if (prixMin != null) {
-      prixText = 'À partir de ${prixMin.toStringAsFixed(0)} FCFA${unite != null ? ' / $unite' : ''}';
-    } else {
-      prixText = 'Prix sur demande';
+    // Calculer le montant total selon le type de service
+    num? montantTotal;
+    String prixLabel = 'Montant';
+    String prixText = '';
+    num? fraisLivraison; // Pour afficher les frais de livraison séparément
+    
+    switch (typeService) {
+      case 'vente_produit':
+        final prixUnitaire = _parseToNum(champs['prix_unitaire']);
+        // Par défaut, on prend une quantité de 1
+        final quantite = 1;
+        if (prixUnitaire != null) {
+          num total = prixUnitaire * quantite;
+          // Ajouter frais de livraison si applicable
+          final livraison = champs['livraison'] as Map<String, dynamic>?;
+          if (livraison != null && livraison['disponible'] == true) {
+            fraisLivraison = _parseToNum(livraison['frais_livraison']);
+            if (fraisLivraison != null && fraisLivraison > 0) {
+              total += fraisLivraison;
+            }
+          }
+          montantTotal = total;
+          prixText = '${prixUnitaire.toStringAsFixed(0)} FCFA';
+          prixLabel = 'Prix unitaire';
+        }
+        break;
+      case 'prise_rdv':
+        final rdvPayant = champs['rdv_payant'] as bool? ?? false;
+        if (rdvPayant) {
+          final prixRdv = _parseToNum(champs['prix_rdv']);
+          if (prixRdv != null) {
+            montantTotal = prixRdv;
+            prixText = '${prixRdv.toStringAsFixed(0)} FCFA';
+            prixLabel = 'Prix du rendez-vous';
+          }
+        } else {
+          prixText = 'Gratuit';
+          montantTotal = 0;
+        }
+        break;
+      case 'prestation_service':
+        final prix = _parseToNum(champs['prix']);
+        if (prix != null) {
+          montantTotal = prix;
+          prixText = '${prix.toStringAsFixed(0)} FCFA';
+          prixLabel = 'Prix';
+        }
+        break;
     }
     
     return Container(
@@ -1019,47 +1105,12 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
           ),
           // Titre
           Text(
-            'Récapitulatif de réservation',
+            _getReservationModalTitle(typeService),
             style: AppTextStyles.titleLarge.copyWith(
               fontWeight: FontWeight.bold,
             ),
           ),
           const SizedBox(height: AppDimensions.spacingL),
-          // Informations de l'entreprise
-          Container(
-            padding: const EdgeInsets.all(AppDimensions.spacingM),
-            decoration: BoxDecoration(
-              color: AppColors.background,
-              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.business, color: AppColors.primary, size: 24),
-                const SizedBox(width: AppDimensions.spacingM),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _enterpriseName,
-                        style: AppTextStyles.bodyMedium.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      if (_telephone != null || _email != null)
-                        Text(
-                          _telephone ?? _email ?? '',
-                          style: AppTextStyles.bodySmall.copyWith(
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppDimensions.spacingM),
           // Informations du service
           Container(
             padding: const EdgeInsets.all(AppDimensions.spacingM),
@@ -1073,8 +1124,8 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
                 Row(
                   children: [
                     Icon(
-                      _getServiceIcon(service['categorie']?.toString()),
-                      color: _getServiceColor(service['categorie']?.toString()),
+                      _getServiceIcon(typeService),
+                      color: _getServiceColor(typeService),
                       size: 24,
                     ),
                     const SizedBox(width: AppDimensions.spacingM),
@@ -1100,24 +1151,77 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
                 const SizedBox(height: AppDimensions.spacingM),
                 const Divider(),
                 const SizedBox(height: AppDimensions.spacingM),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Prix par unité',
-                      style: AppTextStyles.bodyMedium.copyWith(
-                        fontWeight: FontWeight.w600,
+                // Afficher les détails selon le type de service
+                ..._buildReservationServiceDetails(typeService, champs),
+                // Afficher le prix unitaire/base
+                if (prixText.isNotEmpty) ...[
+                  const SizedBox(height: AppDimensions.spacingM),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        prixLabel,
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
-                    Text(
-                      prixText,
-                      style: AppTextStyles.bodyMedium.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.primary,
+                      Text(
+                        prixText,
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.primary,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+                ],
+                // Afficher les frais de livraison pour vente_produit si applicable
+                if (typeService == 'vente_produit' && fraisLivraison != null && fraisLivraison > 0) ...[
+                  const SizedBox(height: AppDimensions.spacingS),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Frais de livraison',
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        '${fraisLivraison.toStringAsFixed(0)} FCFA',
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                // Afficher le montant total (pour tous les types sauf RDV gratuit)
+                if (montantTotal != null && montantTotal > 0) ...[
+                  const SizedBox(height: AppDimensions.spacingS),
+                  const Divider(),
+                  const SizedBox(height: AppDimensions.spacingS),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Montant total',
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        '${montantTotal.toStringAsFixed(0)} FCFA',
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.primary,
+                          fontSize: 16,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -1147,10 +1251,12 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
               Expanded(
                 flex: 2,
                 child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.pop(context);
-                    // TODO: Traiter la réservation
-                  },
+                  onPressed: () => _handlePaymentConfirmation(
+                    typeService,
+                    champs,
+                    montantTotal,
+                    service,
+                  ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
@@ -1159,8 +1265,8 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
                       borderRadius: BorderRadius.circular(AppDimensions.radiusM),
                     ),
                   ),
-                  child: const Text(
-                    'Confirmer la réservation',
+                  child: Text(
+                    _getReservationConfirmButtonText(typeService),
                     style: AppTextStyles.bodyMedium,
                   ),
                 ),
@@ -1170,6 +1276,307 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
         ],
       ),
     );
+  }
+
+  List<Widget> _buildReservationServiceDetails(String typeService, Map<String, dynamic> champs) {
+    switch (typeService) {
+      case 'vente_produit':
+        final stock = _parseToNum(champs['quantite_disponible'] ?? champs['stock_actuel']);
+        final livraison = champs['livraison'] as Map<String, dynamic>?;
+        return [
+          if (stock != null) ...[
+            Row(
+              children: [
+                Icon(Icons.inventory_2, size: 16, color: AppColors.textSecondary),
+                const SizedBox(width: 4),
+                Text(
+                  'Stock disponible: ${stock.toStringAsFixed(0)}',
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppDimensions.spacingS),
+          ],
+          if (livraison != null && livraison['disponible'] == true) ...[
+            Row(
+              children: [
+                Icon(Icons.local_shipping, size: 16, color: AppColors.textSecondary),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    'Livraison disponible',
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ];
+      case 'prise_rdv':
+        final duree = _parseToNum(champs['duree_rdv_minutes']);
+        final location = champs['location'] as Map<String, dynamic>?;
+        return [
+          if (duree != null) ...[
+            Row(
+              children: [
+                Icon(Icons.access_time, size: 16, color: AppColors.textSecondary),
+                const SizedBox(width: 4),
+                Text(
+                  'Durée: ${duree.toStringAsFixed(0)} minutes',
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppDimensions.spacingS),
+          ],
+          if (location != null) ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.location_on, size: 16, color: AppColors.textSecondary),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    location['type'] == 'domicile' 
+                        ? 'À domicile'
+                        : location['type'] == 'bureau'
+                            ? 'Au bureau'
+                            : 'Domicile ou bureau',
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ];
+      case 'prestation_service':
+        final unitePrix = champs['unite_prix']?.toString();
+        if (unitePrix != null && unitePrix != 'forfait') {
+          return [
+            Row(
+              children: [
+                Icon(Icons.info_outline, size: 16, color: AppColors.textSecondary),
+                const SizedBox(width: 4),
+                Text(
+                  'Unité: $unitePrix',
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ];
+        }
+        return [];
+      default:
+        return [];
+    }
+  }
+
+  Future<void> _handlePaymentConfirmation(
+    String typeService,
+    Map<String, dynamic> champsPersonnalises,
+    num? montantTotal,
+    Map<String, dynamic> service,
+  ) async {
+    debugPrint('[EnterpriseDetailsPage] _handlePaymentConfirmation appelé');
+    debugPrint('[EnterpriseDetailsPage] Type service: $typeService');
+    debugPrint('[EnterpriseDetailsPage] Montant total: $montantTotal');
+    debugPrint('[EnterpriseDetailsPage] Service: $service');
+    
+    if (montantTotal == null && typeService != 'prise_rdv') {
+      debugPrint('[EnterpriseDetailsPage] Erreur: montantTotal est null');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Impossible de déterminer le montant du paiement'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    // Pour prise_rdv gratuit, montantTotal peut être 0 ou null
+    if (typeService == 'prise_rdv' && montantTotal == null) {
+      montantTotal = 0;
+    }
+
+    // Récupérer les informations du client connecté
+    final user = await SessionManager.getUser();
+    debugPrint('[EnterpriseDetailsPage] User récupéré: $user');
+    final clientId = user?['id'] as int?;
+    debugPrint('[EnterpriseDetailsPage] Client ID: $clientId');
+    
+    final serviceId = service['id'] as int?;
+    debugPrint('[EnterpriseDetailsPage] Service ID: $serviceId');
+    
+    if (serviceId == null) {
+      debugPrint('[EnterpriseDetailsPage] Erreur: serviceId est null');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Informations de service invalides'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+    
+    if (clientId == null) {
+      debugPrint('[EnterpriseDetailsPage] Erreur: clientId est null');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Vous devez être connecté pour effectuer un paiement'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    // Préparer les informations du payeur
+    String? payerName;
+    String? phone;
+    String? raisonSociale;
+    if (user != null) {
+      final nom = user['nom']?.toString();
+      final prenom = user['prenom']?.toString();
+      if (nom != null && prenom != null) {
+        payerName = '$prenom $nom';
+        raisonSociale = '$prenom $nom'; // Raison sociale = nom complet
+      } else if (nom != null) {
+        payerName = nom;
+        raisonSociale = nom;
+      } else if (prenom != null) {
+        raisonSociale = prenom;
+      }
+      phone = user['telephone']?.toString();
+    }
+    debugPrint('[EnterpriseDetailsPage] Payer name: $payerName');
+    debugPrint('[EnterpriseDetailsPage] Phone: $phone');
+
+    // Fermer la modal
+    Navigator.pop(context);
+
+    // Afficher un indicateur de chargement
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => const Center(
+        child: CircularProgressIndicator(),
+      ),
+    );
+
+    try {
+      debugPrint('[EnterpriseDetailsPage] Appel initiatePayment avec:');
+      debugPrint('[EnterpriseDetailsPage] - montant: $montantTotal');
+      debugPrint('[EnterpriseDetailsPage] - serviceId: $serviceId');
+      debugPrint('[EnterpriseDetailsPage] - entrepriseId: null');
+      debugPrint('[EnterpriseDetailsPage] - clientId: $clientId');
+      debugPrint('[EnterpriseDetailsPage] - description: ${service['nom']?.toString()}');
+      debugPrint('[EnterpriseDetailsPage] - payerName: $payerName');
+      debugPrint('[EnterpriseDetailsPage] - phone: $phone');
+      debugPrint('[EnterpriseDetailsPage] - raisonSociale: $raisonSociale');
+      
+      // S'assurer que le montant est valide
+      final montantFinal = montantTotal ?? 0.0;
+      if (montantFinal <= 0 && typeService != 'prise_rdv') {
+        debugPrint('[EnterpriseDetailsPage] Erreur: montant final invalide: $montantFinal');
+        if (!mounted) return;
+        Navigator.pop(context); // Fermer le dialog de chargement
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Le montant doit être supérieur à 0'),
+            backgroundColor: Colors.red,
+          ),
+        );
+        return;
+      }
+      
+      debugPrint('[EnterpriseDetailsPage] Montant final à envoyer: $montantFinal');
+      
+      // Initier le paiement (entreprise_id est null car c'est le client qui paie)
+      final paymentData = await _paymentService.initiatePayment(
+        montant: montantFinal,
+        serviceId: serviceId,
+        entrepriseId: null, // Le client paie, donc pas d'entreprise_id
+        clientId: clientId,
+        description: service['nom']?.toString(),
+        payerName: payerName,
+        phone: phone,
+        raisonSociale: raisonSociale, // Requis par Bamboo Pay
+      );
+
+      debugPrint('[EnterpriseDetailsPage] Payment data reçue: $paymentData');
+
+      // Fermer l'indicateur de chargement
+      if (!mounted) return;
+      Navigator.pop(context);
+
+      final redirectUrl = paymentData['redirect_url'] as String?;
+      final referenceTransaction = paymentData['reference_transaction'] as String?;
+      final paymentId = paymentData['paiement']?['id'] as int?;
+      
+      debugPrint('[EnterpriseDetailsPage] Redirect URL: $redirectUrl');
+      debugPrint('[EnterpriseDetailsPage] Reference transaction: $referenceTransaction');
+      debugPrint('[EnterpriseDetailsPage] Payment ID: $paymentId');
+
+      if (redirectUrl == null || redirectUrl.isEmpty) {
+        debugPrint('[EnterpriseDetailsPage] Erreur: redirectUrl est null ou vide');
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Erreur: URL de redirection non disponible'),
+            backgroundColor: Colors.red,
+          ),
+        );
+        return;
+      }
+
+      // Ouvrir la WebView de paiement
+      if (!mounted) return;
+      await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (context) => PaymentWebViewPage(
+            paymentUrl: redirectUrl,
+            referenceTransaction: referenceTransaction,
+          ),
+        ),
+      );
+
+      // TODO: Rafraîchir les données si nécessaire
+    } catch (e) {
+      debugPrint('[EnterpriseDetailsPage] Exception lors de l\'initiation du paiement: $e');
+      debugPrint('[EnterpriseDetailsPage] Type d\'exception: ${e.runtimeType}');
+      
+      if (e is ApiException) {
+        debugPrint('[EnterpriseDetailsPage] ApiException - Message: ${e.message}');
+        debugPrint('[EnterpriseDetailsPage] ApiException - Status code: ${e.statusCode}');
+        debugPrint('[EnterpriseDetailsPage] ApiException - Body: ${e.body}');
+      } else {
+        debugPrint('[EnterpriseDetailsPage] Stack trace: ${StackTrace.current}');
+      }
+      
+      // Fermer l'indicateur de chargement
+      if (!mounted) return;
+      Navigator.pop(context);
+
+      // Afficher l'erreur
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Erreur lors de l\'initiation du paiement: ${e.toString()}'),
+          backgroundColor: Colors.red,
+          duration: const Duration(seconds: 5),
+        ),
+      );
+    }
   }
 
   // Méthodes utilitaires pour les sections
@@ -1311,66 +1718,84 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
             ),
           ],
         ),
-        child: Row(
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 50,
-              height: 50,
-              decoration: BoxDecoration(
-                color: color.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(AppDimensions.radiusS),
-              ),
-              child: Icon(icon, color: color, size: 24),
-            ),
-            const SizedBox(width: AppDimensions.spacingM),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+            // Images du service si disponibles
+            ..._buildServiceImages(service),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 50,
+                  height: 50,
+                  decoration: BoxDecoration(
+                    color: color.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(AppDimensions.radiusS),
+                  ),
+                  child: Icon(icon, color: color, size: 24),
+                ),
+                const SizedBox(width: AppDimensions.spacingM),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Text(
-                          title,
-                          style: AppTextStyles.bodyMedium.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: isSelected ? AppColors.primary : AppColors.textPrimary,
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              title,
+                              style: AppTextStyles.bodyMedium.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: isSelected ? AppColors.primary : AppColors.textPrimary,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
+                          if (isSelected)
+                            Icon(
+                              Icons.check_circle,
+                              color: AppColors.primary,
+                              size: 20,
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      // Afficher le type de service
+                      Text(
+                        _getServiceTypeLabel(service['type_service']?.toString()),
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: color,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                      if (isSelected)
-                        Icon(
-                          Icons.check_circle,
-                          color: AppColors.primary,
-                          size: 20,
+                      const SizedBox(height: 4),
+                      Text(
+                        description,
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: AppColors.textSecondary,
                         ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      // Afficher les infos spécifiques selon le type
+                      ..._buildServiceSpecificInfo(service),
+                      const SizedBox(height: 4),
+                      Text(
+                        price,
+                        style: AppTextStyles.bodySmall.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.primary,
+                          fontSize: 12,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    description,
-                    style: AppTextStyles.bodySmall.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    price,
-                    style: AppTextStyles.bodySmall.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.primary,
-                      fontSize: 12,
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ],
         ),
@@ -1378,7 +1803,70 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
     );
   }
   
+  /// Parse les champs personnalisés qui peuvent être un Map ou une String JSON
+  Map<String, dynamic> _parseChampsPersonnalises(Map<String, dynamic> service) {
+    final champs = service['champs_personnalises'];
+    if (champs == null) return {};
+    if (champs is Map<String, dynamic>) return champs;
+    if (champs is String && champs.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(champs);
+        if (decoded is Map<String, dynamic>) return decoded;
+      } catch (_) {
+        // Ignore JSON parse errors
+      }
+    }
+    return {};
+  }
+
   String _formatServicePrice(Map<String, dynamic> service) {
+    final typeService = service['type_service']?.toString() ?? '';
+    final champs = _parseChampsPersonnalises(service);
+    
+    switch (typeService) {
+      case 'vente_produit':
+        final prixUnitaire = _parseToNum(champs['prix_unitaire']);
+        final unite = champs['unite']?.toString();
+        if (prixUnitaire != null) {
+          return '${prixUnitaire.toStringAsFixed(0)} FCFA${unite != null ? ' / $unite' : ''}';
+        }
+        break;
+      case 'prise_rdv':
+        final rdvPayant = champs['rdv_payant'] as bool? ?? false;
+        if (rdvPayant) {
+          final prixRdv = _parseToNum(champs['prix_rdv']);
+          if (prixRdv != null) {
+            return '${prixRdv.toStringAsFixed(0)} FCFA';
+          }
+        }
+        return 'Gratuit';
+      case 'prestation_service':
+        final prix = _parseToNum(champs['prix']);
+        final unitePrix = champs['unite_prix']?.toString();
+        if (prix != null) {
+          String uniteText = '';
+          if (unitePrix != null) {
+            switch (unitePrix) {
+              case 'forfait':
+                uniteText = '';
+                break;
+              case 'par_heure':
+                uniteText = ' / heure';
+                break;
+              case 'par_m2':
+                uniteText = ' / m²';
+                break;
+              case 'par_unite':
+                uniteText = ' / unité';
+                break;
+            }
+          }
+          return '${prix.toStringAsFixed(0)} FCFA$uniteText';
+        }
+        break;
+    }
+    
+    // Fallback pour les anciens services ou types inconnus
     final prixMin = _parseToNum(service['prix_minimum']);
     final prixMax = _parseToNum(service['prix_maximum']);
     final unite = service['unite_prix'] as String?;
@@ -1403,51 +1891,213 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
     }
     return null;
   }
+
+  /// Construit les widgets d'infos spécifiques selon le type de service
+  List<Widget> _buildServiceSpecificInfo(Map<String, dynamic> service) {
+    final typeService = service['type_service']?.toString() ?? '';
+    final champs = _parseChampsPersonnalises(service);
+    
+    switch (typeService) {
+      case 'vente_produit':
+        final stock = _parseToNum(champs['quantite_disponible'] ?? champs['stock_actuel']);
+        if (stock != null) {
+          return [
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Icon(Icons.inventory_2, size: 14, color: AppColors.textSecondary),
+                const SizedBox(width: 4),
+                Text(
+                  'Stock: ${stock.toStringAsFixed(0)}',
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: AppColors.textSecondary,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ];
+        }
+        break;
+      case 'prise_rdv':
+        final duree = _parseToNum(champs['duree_rdv_minutes']);
+        if (duree != null) {
+          return [
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Icon(Icons.access_time, size: 14, color: AppColors.textSecondary),
+                const SizedBox(width: 4),
+                Text(
+                  'Durée: ${duree.toStringAsFixed(0)} min',
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: AppColors.textSecondary,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ];
+        }
+        break;
+      case 'prestation_service':
+        final unitePrix = champs['unite_prix']?.toString();
+        if (unitePrix != null && unitePrix != 'forfait') {
+          return [
+            const SizedBox(height: 4),
+            Text(
+              'Unité: $unitePrix',
+              style: AppTextStyles.bodySmall.copyWith(
+                color: AppColors.textSecondary,
+                fontSize: 11,
+              ),
+            ),
+          ];
+        }
+        break;
+    }
+    return [];
+  }
   
-  IconData _getServiceIcon(String? categorie) {
-    switch (categorie?.toLowerCase()) {
-      case 'nettoyage':
-        return Icons.cleaning_services;
-      case 'plomberie':
-        return Icons.plumbing;
-      case 'électricité':
-      case 'electricite':
-        return Icons.electrical_services;
-      case 'jardinage':
-        return Icons.local_florist;
-      case 'peinture':
-        return Icons.format_paint;
-      case 'construction':
+  IconData _getServiceIcon(String? typeService) {
+    switch (typeService?.toLowerCase()) {
+      case 'vente_produit':
+        return Icons.shopping_cart;
+      case 'prise_rdv':
+        return Icons.calendar_today;
+      case 'prestation_service':
         return Icons.build;
-      case 'déménagement':
-      case 'demenagement':
-        return Icons.local_shipping;
       default:
         return Icons.work;
     }
   }
   
-  Color _getServiceColor(String? categorie) {
-    switch (categorie?.toLowerCase()) {
-      case 'nettoyage':
+  Color _getServiceColor(String? typeService) {
+    switch (typeService?.toLowerCase()) {
+      case 'vente_produit':
         return Colors.blue;
-      case 'plomberie':
+      case 'prise_rdv':
         return Colors.green;
-      case 'électricité':
-      case 'electricite':
+      case 'prestation_service':
         return Colors.orange;
-      case 'jardinage':
-        return Colors.green.shade700;
-      case 'peinture':
-        return Colors.purple;
-      case 'construction':
-        return Colors.brown;
-      case 'déménagement':
-      case 'demenagement':
-        return Colors.indigo;
       default:
         return AppColors.primary;
     }
+  }
+
+  String _getServiceTypeLabel(String? typeService) {
+    switch (typeService?.toLowerCase()) {
+      case 'vente_produit':
+        return 'Vente de produit';
+      case 'prise_rdv':
+        return 'Prise de rendez-vous';
+      case 'prestation_service':
+        return 'Prestation de service';
+      default:
+        return 'Service';
+    }
+  }
+
+  /// Construit l'URL complète d'une image depuis le chemin relatif
+  String _buildImageUrl(String? cheminFichier) {
+    if (cheminFichier == null || cheminFichier.isEmpty) {
+      return '';
+    }
+    if (cheminFichier.startsWith('http')) {
+      return cheminFichier;
+    }
+    return '${AppConfig.baseUrlImage}$cheminFichier';
+  }
+
+  /// Vérifie si un document est une image selon son extension
+  bool _isImageDocument(Map<String, dynamic> document) {
+    final extension = (document['extension'] ?? '').toString().toLowerCase();
+    return ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'].contains(extension);
+  }
+
+  /// Construit les widgets pour afficher les images du service
+  List<Widget> _buildServiceImages(Map<String, dynamic> service) {
+    final documents = service['documents'] as List<dynamic>?;
+    if (documents == null || documents.isEmpty) {
+      return [];
+    }
+
+    // Filtrer seulement les documents images
+    final imageDocuments = documents
+        .whereType<Map<String, dynamic>>()
+        .where((doc) => _isImageDocument(doc))
+        .toList();
+
+    if (imageDocuments.isEmpty) {
+      return [];
+    }
+
+    // Prendre seulement les 3 premières images
+    final imagesToShow = imageDocuments.take(3).toList();
+
+    return [
+      const SizedBox(height: AppDimensions.spacingS),
+      SizedBox(
+        height: 120,
+        child: ListView.builder(
+          scrollDirection: Axis.horizontal,
+          itemCount: imagesToShow.length,
+          itemBuilder: (context, index) {
+            final doc = imagesToShow[index];
+            final cheminFichier = doc['chemin_fichier']?.toString();
+            if (cheminFichier == null || cheminFichier.isEmpty) {
+              return const SizedBox.shrink();
+            }
+
+            final imageUrl = _buildImageUrl(cheminFichier);
+
+            return Container(
+              width: 120,
+              height: 120,
+              margin: EdgeInsets.only(
+                right: index < imagesToShow.length - 1 ? AppDimensions.spacingS : 0,
+              ),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AppDimensions.radiusS),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppDimensions.radiusS),
+                child: Image.network(
+                  imageUrl,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) {
+                    return Container(
+                      color: AppColors.border,
+                      child: const Icon(
+                        Icons.broken_image,
+                        color: AppColors.textSecondary,
+                      ),
+                    );
+                  },
+                  loadingBuilder: (context, child, loadingProgress) {
+                    if (loadingProgress == null) return child;
+                    return Container(
+                      color: AppColors.border,
+                      child: Center(
+                        child: CircularProgressIndicator(
+                          value: loadingProgress.expectedTotalBytes != null
+                              ? loadingProgress.cumulativeBytesLoaded /
+                                  loadingProgress.expectedTotalBytes!
+                              : null,
+                          strokeWidth: 2,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+      const SizedBox(height: AppDimensions.spacingM),
+    ];
   }
 }
 

@@ -22,6 +22,7 @@ class _PaymentsPageState extends State<PaymentsPage> {
   bool _isLoading = true;
   bool _isRefreshing = false;
   String? _errorMessage;
+  int _currentPage = 1;
 
   @override
   void initState() {
@@ -56,11 +57,18 @@ class _PaymentsPageState extends State<PaymentsPage> {
         return;
       }
 
-      final payments = await _paymentService.fetchClientPayments(clientId: clientId, page: 1, perPage: 50);
+      final result = await _paymentService.fetchClientPayments(
+        clientId: clientId,
+        page: _currentPage,
+        perPage: 20,
+      );
 
       if (!mounted) return;
       setState(() {
-        _payments = payments;
+        _payments = (result['paiements'] as List<dynamic>?)
+                ?.map((p) => p as Map<String, dynamic>)
+                .toList() ?? [];
+        // Pagination disponible dans result['pagination'] si nécessaire
         _isLoading = false;
         _isRefreshing = false;
       });
@@ -197,12 +205,24 @@ class _PaymentsPageState extends State<PaymentsPage> {
   }
 
   Widget _buildPaymentCard(Map<String, dynamic> payment) {
-    final status = (payment['statut'] ?? payment['status'] ?? '').toString();
-    final amount = (payment['montant'] ?? payment['amount'] ?? 0) as num;
-    final identifier = (payment['id'] ?? payment['reference_transaction'] ?? '---').toString();
-    final method = (payment['methode_paiement'] ?? payment['method'] ?? 'Méthode inconnue').toString();
-    final date = (payment['created_at'] ?? payment['date'])?.toString() ?? '';
-    final description = (payment['description'] ?? payment['title'])?.toString() ?? 'Paiement';
+    final status = (payment['statut'] ?? 'en_attente').toString();
+    final amount = _parseToNum(payment['montant']) ?? 0;
+    final identifier = (payment['reference_transaction'] ?? payment['id'] ?? '---').toString();
+    final method = (payment['methode_paiement'] ?? 'Non spécifié').toString();
+    final date = (payment['date_paiement'] ?? payment['created_at'] ?? '').toString();
+    final typePaiement = (payment['type_paiement'] ?? '').toString();
+    
+    // Déterminer la description selon le type de paiement
+    String description = payment['description']?.toString() ?? 'Paiement';
+    final service = payment['service'] as Map<String, dynamic>?;
+    final demande = payment['demande'] as Map<String, dynamic>?;
+    final entreprise = payment['entreprise'] as Map<String, dynamic>?;
+    
+    if (typePaiement == 'service' && service != null) {
+      description = service['nom']?.toString() ?? description;
+    } else if (typePaiement == 'demande_agent' && demande != null) {
+      description = demande['titre']?.toString() ?? description;
+    }
 
     final statusData = _getStatusData(status);
 
@@ -276,30 +296,79 @@ class _PaymentsPageState extends State<PaymentsPage> {
             ],
           ),
           const SizedBox(height: AppDimensions.spacingS),
+          // Type de paiement et entreprise
+          if (typePaiement.isNotEmpty || entreprise != null) ...[
+            Row(
+              children: [
+                Icon(
+                  typePaiement == 'service' 
+                    ? Icons.shopping_cart 
+                    : typePaiement == 'demande_agent'
+                      ? Icons.support_agent
+                      : Icons.payment,
+                  size: 14,
+                  color: AppColors.textSecondary,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    typePaiement == 'service' 
+                      ? 'Service'
+                      : typePaiement == 'demande_agent'
+                        ? 'Demande d\'agent'
+                        : typePaiement,
+                    style: AppTextStyles.bodySmall,
+                  ),
+                ),
+                if (entreprise != null)
+                  Text(
+                    entreprise['nom']?.toString() ?? '',
+                    style: AppTextStyles.bodySmall.copyWith(
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.primary,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppDimensions.spacingS),
+          ],
+          // Méthode de paiement
           Row(
             children: [
               Icon(Icons.payments_outlined, size: 14, color: AppColors.textSecondary),
               const SizedBox(width: 4),
               Expanded(
                 child: Text(
-                  'Méthode : $method',
+                  method != 'null' && method.isNotEmpty 
+                    ? 'Méthode : $method'
+                    : 'Méthode non spécifiée',
                   style: AppTextStyles.bodySmall,
                 ),
               ),
-              TextButton(
-                onPressed: () {
-                  // TODO: afficher le reçu
-                },
-                child: Text(
-                  'Voir le reçu',
-                  style: AppTextStyles.link.copyWith(color: AppColors.primary),
+              if (statusData.label == 'Payé' || statusData.label == 'Remboursé')
+                TextButton(
+                  onPressed: () {
+                    // TODO: afficher le reçu
+                  },
+                  child: Text(
+                    'Voir le reçu',
+                    style: AppTextStyles.link.copyWith(color: AppColors.primary),
+                  ),
                 ),
-              ),
             ],
           ),
         ],
       ),
     );
+  }
+  
+  num? _parseToNum(dynamic value) {
+    if (value == null) return null;
+    if (value is num) return value;
+    if (value is String) {
+      return num.tryParse(value);
+    }
+    return null;
   }
 
   _PaymentStatusData _getStatusData(String status) {
@@ -316,11 +385,17 @@ class _PaymentsPageState extends State<PaymentsPage> {
       case 'remboursé':
       case 'rembourse':
       case 'refund':
-        return _PaymentStatusData('Remboursé', Colors.red);
+        return _PaymentStatusData('Remboursé', Colors.blue);
       case 'echoue':
       case 'échoué':
       case 'failed':
-        return _PaymentStatusData('Échoué', Colors.red);
+      case 'refuse':
+      case 'refusé':
+        return _PaymentStatusData('Refusé', Colors.red);
+      case 'annule':
+      case 'annulé':
+      case 'cancelled':
+        return _PaymentStatusData('Annulé', Colors.grey);
       default:
         return _PaymentStatusData(status, AppColors.textSecondary);
     }
@@ -329,7 +404,7 @@ class _PaymentsPageState extends State<PaymentsPage> {
   String _formatDate(String dateString) {
     try {
       final date = DateTime.parse(dateString);
-      return '${date.day}/${date.month}/${date.year}';
+      return '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year} ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
     } catch (e) {
       return dateString;
     }
