@@ -203,10 +203,10 @@ class _EnterprisesPageState extends State<EnterprisesPage> {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: isSelected ? AppColors.primary : Colors.white,
+                        color: isSelected ? AppColors.veryfyBlue : Colors.white,
                         borderRadius: BorderRadius.circular(AppDimensions.radiusM),
                         border: Border.all(
-                          color: isSelected ? AppColors.primary : AppColors.border,
+                          color: isSelected ? AppColors.veryfyBlue : AppColors.border,
                         ),
                       ),
                       child: Text(
@@ -247,10 +247,10 @@ class _EnterprisesPageState extends State<EnterprisesPage> {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: isSelected ? AppColors.primary : Colors.white,
+                      color: isSelected ? AppColors.veryfyBlue : Colors.white,
                       borderRadius: BorderRadius.circular(AppDimensions.radiusM),
                       border: Border.all(
-                        color: isSelected ? AppColors.primary : AppColors.border,
+                        color: isSelected ? AppColors.veryfyBlue : AppColors.border,
                       ),
                     ),
                     child: Center(
@@ -397,7 +397,7 @@ class _EnterprisesPageState extends State<EnterprisesPage> {
                           vertical: 3,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.primary,
+                          color: AppColors.veryfyBlue,
                           borderRadius: BorderRadius.circular(AppDimensions.radiusS),
                         ),
                         child: Row(

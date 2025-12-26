@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:curved_navigation_bar/curved_navigation_bar.dart';
 import '../styles/colors.dart';
-import '../styles/text_styles.dart';
-import '../styles/dimensions.dart';
 import '../pages/home/home_page.dart';
 import '../pages/services/services_page.dart';
 import '../pages/enterprises/enterprises_page.dart';
@@ -31,67 +30,34 @@ class _MainLayoutState extends State<MainLayout> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: _pages[_currentIndex],
-      bottomNavigationBar: _buildBottomNavigationBar(),
-    );
-  }
-
-  Widget _buildBottomNavigationBar() {
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black12,
-            blurRadius: 4,
-            offset: Offset(0, -2),
-          ),
-        ],
+      body: SafeArea(
+        bottom: false, // Ne pas inclure le bottom car curved_navigation_bar le gère
+        child: _pages[_currentIndex],
       ),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppDimensions.spacingS),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _buildNavItem(Icons.home, 'Accueil', 0),
-              _buildNavItem(Icons.list, 'Prestations', 1),
-              _buildNavItem(Icons.business, 'Entreprises', 2),
-              _buildNavItem(Icons.account_balance_wallet, 'Paiements', 3),
-              _buildNavItem(Icons.report_problem, 'Réclamations', 4),
-            ],
-          ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: CurvedNavigationBar(
+          backgroundColor: Colors.transparent,
+          color: AppColors.veryfyBlue,
+          buttonBackgroundColor: AppColors.veryfyBlue,
+          animationCurve: Curves.easeInOut,
+          animationDuration: const Duration(milliseconds: 300),
+          height: 60,
+          index: _currentIndex,
+          items: const [
+            Icon(Icons.home, size: 28, color: Colors.white),
+            Icon(Icons.list, size: 28, color: Colors.white),
+            Icon(Icons.business, size: 28, color: Colors.white),
+            Icon(Icons.account_balance_wallet, size: 28, color: Colors.white),
+            Icon(Icons.report_problem, size: 28, color: Colors.white),
+          ],
+          onTap: (index) {
+            setState(() {
+              _currentIndex = index;
+            });
+          },
         ),
       ),
     );
   }
-
-  Widget _buildNavItem(IconData icon, String label, int index) {
-    final isSelected = _currentIndex == index;
-    return GestureDetector(
-      onTap: () {
-        setState(() {
-          _currentIndex = index;
-        });
-      },
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            icon,
-            color: isSelected ? AppColors.primary : AppColors.textSecondary,
-            size: 24,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: AppTextStyles.bodySmall.copyWith(
-              color: isSelected ? AppColors.primary : AppColors.textSecondary,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
 }

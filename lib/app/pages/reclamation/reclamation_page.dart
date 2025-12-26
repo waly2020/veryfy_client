@@ -77,7 +77,7 @@ class _ReclamationPageState extends State<ReclamationPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(e.message),
-          backgroundColor: Colors.red,
+          backgroundColor: AppColors.error,
         ),
       );
     } catch (e) {
@@ -90,7 +90,7 @@ class _ReclamationPageState extends State<ReclamationPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Une erreur inattendue est survenue.'),
-          backgroundColor: Colors.red,
+          backgroundColor: AppColors.error,
         ),
       );
     }
@@ -155,7 +155,7 @@ class _ReclamationPageState extends State<ReclamationPage> {
                     height: 18,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: AppColors.primary,
+                      color: AppColors.veryfyBlue,
                     ),
                   )
                 : const Icon(Icons.refresh, color: AppColors.textPrimary),
@@ -271,9 +271,9 @@ class _ReclamationPageState extends State<ReclamationPage> {
               Chip(
                 label: Text(
                   priorite.isNotEmpty ? priorite.toUpperCase() : category,
-                  style: AppTextStyles.bodySmall.copyWith(color: AppColors.primary),
+                  style: AppTextStyles.bodySmall.copyWith(color: AppColors.veryfyBlue),
                 ),
-                backgroundColor: AppColors.primary.withOpacity(0.1),
+                backgroundColor: AppColors.veryfyBlue.withOpacity(0.1),
                 visualDensity: VisualDensity.compact,
               ),
               const Spacer(),
@@ -301,7 +301,7 @@ class _ReclamationPageState extends State<ReclamationPage> {
                 },
                 child: Text(
                   'Voir le détail',
-                  style: AppTextStyles.link.copyWith(color: AppColors.primary),
+                  style: AppTextStyles.link.copyWith(color: AppColors.veryfyBlue),
                 ),
               ),
             ],
@@ -452,7 +452,7 @@ class _ReclamationPageState extends State<ReclamationPage> {
                                       ScaffoldMessenger.of(this.context).showSnackBar(
                                         SnackBar(
                                           content: Text(e.message),
-                                          backgroundColor: Colors.red,
+                                          backgroundColor: AppColors.error,
                                         ),
                                       );
                                     } catch (e) {
@@ -462,7 +462,7 @@ class _ReclamationPageState extends State<ReclamationPage> {
                                       ScaffoldMessenger.of(this.context).showSnackBar(
                                         const SnackBar(
                                           content: Text('Impossible d\'envoyer la réclamation pour le moment.'),
-                                          backgroundColor: Colors.red,
+                                          backgroundColor: AppColors.error,
                                         ),
                                       );
                                     }
@@ -503,15 +503,15 @@ class _ReclamationPageState extends State<ReclamationPage> {
     switch (normalized) {
       case 'nouvelle':
       case 'nouveau':
-        return _ComplaintStatusData('Nouvelle', AppColors.primary);
+        return _ComplaintStatusData('Nouvelle', AppColors.veryfyBlue);
       case 'en_cours':
         return _ComplaintStatusData('En cours', Colors.orange);
       case 'resolue':
       case 'résolue':
-        return _ComplaintStatusData('Résolue', Colors.green);
+        return _ComplaintStatusData('Résolue', AppColors.success);
       case 'rejetee':
       case 'rejetée':
-        return _ComplaintStatusData('Rejetée', Colors.red);
+        return _ComplaintStatusData('Rejetée', AppColors.error);
       default:
         return _ComplaintStatusData(status, AppColors.textSecondary);
     }

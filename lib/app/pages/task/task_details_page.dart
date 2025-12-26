@@ -100,9 +100,9 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> with SingleTickerProv
       case 'en_cours':
         return Colors.blue;
       case 'terminee':
-        return Colors.green;
+        return AppColors.success;
       case 'annulee':
-        return Colors.red;
+        return AppColors.error;
       default:
         return AppColors.textSecondary;
     }
@@ -126,7 +126,7 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> with SingleTickerProv
   Color _getPriorityColor(String? priorite) {
     switch (priorite) {
       case 'urgente':
-        return Colors.red;
+        return AppColors.error;
       case 'haute':
         return Colors.orange;
       case 'normale':
@@ -164,7 +164,7 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> with SingleTickerProv
     if (_task.isEmpty) {
       return Scaffold(
         appBar: AppBar(
-          backgroundColor: AppColors.primary,
+          backgroundColor: AppColors.veryfyBlue,
           title: const Text('Détails de la tâche'),
         ),
         body: Center(
@@ -264,9 +264,9 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> with SingleTickerProv
                   color: Colors.white,
                   child: TabBar(
                     controller: _tabController,
-                    labelColor: AppColors.primary,
+                    labelColor: AppColors.veryfyBlue,
                     unselectedLabelColor: AppColors.textSecondary,
-                    indicatorColor: AppColors.primary,
+                    indicatorColor: AppColors.veryfyBlue,
                     tabs: const [
                       Tab(text: 'Suivi'),
                       Tab(text: 'Détails'),
@@ -298,7 +298,7 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> with SingleTickerProv
         onPressed: () {
           _showRequestAgentDialog(context);
         },
-        backgroundColor: AppColors.primary,
+        backgroundColor: AppColors.veryfyBlue,
         child: const Icon(Icons.person_add, color: Colors.white),
       ),
     );
@@ -384,7 +384,7 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> with SingleTickerProv
         children: [
           Icon(
             isDone ? Icons.check_circle : Icons.radio_button_unchecked,
-            color: isDone ? Colors.green : AppColors.textSecondary,
+            color: isDone ? AppColors.success : AppColors.textSecondary,
           ),
           const SizedBox(width: AppDimensions.spacingM),
           Expanded(
@@ -424,7 +424,7 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> with SingleTickerProv
         children: [
           Row(
             children: [
-              Icon(Icons.person, size: 18, color: AppColors.primary),
+              Icon(Icons.person, size: 18, color: AppColors.veryfyBlue),
               const SizedBox(width: AppDimensions.spacingS),
               Text(authorType, style: AppTextStyles.bodySmall),
               const Spacer(),
@@ -517,13 +517,13 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> with SingleTickerProv
               children: [
                 CircleAvatar(
                   radius: 25,
-                  backgroundColor: AppColors.primary.withOpacity(0.1),
+                  backgroundColor: AppColors.veryfyBlue.withOpacity(0.1),
                   child: Text(
                   client != null
                       ? '${client['prenom']?.toString().substring(0, 1) ?? ''}${client['nom']?.toString().substring(0, 1) ?? ''}'.toUpperCase()
                       : '?',
                     style: AppTextStyles.titleMedium.copyWith(
-                      color: AppColors.primary,
+                      color: AppColors.veryfyBlue,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -669,7 +669,7 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> with SingleTickerProv
             children: [
               Icon(
                 isImage ? Icons.image : Icons.insert_drive_file,
-                color: AppColors.primary,
+                color: AppColors.veryfyBlue,
               ),
               const SizedBox(width: AppDimensions.spacingM),
               Expanded(
@@ -700,7 +700,7 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> with SingleTickerProv
                 },
                 child: Text(
                   'Ouvrir',
-                  style: AppTextStyles.link.copyWith(color: AppColors.primary),
+                  style: AppTextStyles.link.copyWith(color: AppColors.veryfyBlue),
                 ),
               ),
             ],
@@ -739,8 +739,8 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> with SingleTickerProv
       child: Row(
             children: [
               CircleAvatar(
-                backgroundColor: AppColors.primary.withOpacity(0.1),
-            child: Icon(icon, color: AppColors.primary),
+                backgroundColor: AppColors.veryfyBlue.withOpacity(0.1),
+            child: Icon(icon, color: AppColors.veryfyBlue),
                 ),
           const SizedBox(width: AppDimensions.spacingM),
               Expanded(

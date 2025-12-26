@@ -163,9 +163,9 @@ class _RequestsPageState extends State<RequestsPage> {
       case 'en_cours':
         return Colors.blue;
       case 'terminee':
-        return Colors.green;
+        return AppColors.success;
       case 'annulee':
-        return Colors.red;
+        return AppColors.error;
       case 'payee':
         return Colors.purple;
       default:
@@ -225,7 +225,7 @@ class _RequestsPageState extends State<RequestsPage> {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _showCreateRequestDialog(context),
-        backgroundColor: AppColors.primary,
+        backgroundColor: AppColors.veryfyBlue,
         child: const Icon(Icons.add, color: Colors.white),
       ),
     );
@@ -263,12 +263,12 @@ class _RequestsPageState extends State<RequestsPage> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spacingS, vertical: 4),
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withOpacity(0.1),
+                    color: AppColors.veryfyBlue.withOpacity(0.1),
                     borderRadius: BorderRadius.circular(AppDimensions.radiusS),
                   ),
                   child: Text(
                     'Client #$_currentClientId',
-                    style: AppTextStyles.bodySmall.copyWith(color: AppColors.primary, fontWeight: FontWeight.w600),
+                    style: AppTextStyles.bodySmall.copyWith(color: AppColors.veryfyBlue, fontWeight: FontWeight.w600),
                   ),
                 ),
               ],
@@ -281,7 +281,7 @@ class _RequestsPageState extends State<RequestsPage> {
                         height: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: AppColors.primary,
+                          color: AppColors.veryfyBlue,
                         ),
                       )
                     : const Icon(Icons.refresh, color: AppColors.textPrimary),
@@ -309,10 +309,10 @@ class _RequestsPageState extends State<RequestsPage> {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: isSelected ? AppColors.primary : Colors.white,
+                        color: isSelected ? AppColors.veryfyBlue : Colors.white,
                         borderRadius: BorderRadius.circular(AppDimensions.radiusM),
                         border: Border.all(
-                          color: isSelected ? AppColors.primary : AppColors.border,
+                          color: isSelected ? AppColors.veryfyBlue : AppColors.border,
                         ),
                       ),
                       child: Text(
@@ -353,10 +353,10 @@ class _RequestsPageState extends State<RequestsPage> {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: isSelected ? AppColors.primary : Colors.white,
+                      color: isSelected ? AppColors.veryfyBlue : Colors.white,
                       borderRadius: BorderRadius.circular(AppDimensions.radiusM),
                       border: Border.all(
-                        color: isSelected ? AppColors.primary : AppColors.border,
+                        color: isSelected ? AppColors.veryfyBlue : AppColors.border,
                       ),
                     ),
                     child: Center(
@@ -380,7 +380,7 @@ class _RequestsPageState extends State<RequestsPage> {
               alignment: Alignment.centerLeft,
               child: Text(
                 _errorMessage!,
-                style: AppTextStyles.bodySmall.copyWith(color: Colors.red),
+                style: AppTextStyles.bodySmall.copyWith(color: AppColors.error),
               ),
             ),
           ],
@@ -559,7 +559,7 @@ class _RequestsPageState extends State<RequestsPage> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withOpacity(0.1),
+                    color: AppColors.veryfyBlue.withOpacity(0.1),
                     borderRadius: BorderRadius.circular(AppDimensions.radiusS),
                   ),
                   child: Row(
@@ -568,14 +568,14 @@ class _RequestsPageState extends State<RequestsPage> {
                       const Icon(
                         Icons.person,
                         size: 12,
-                        color: AppColors.primary,
+                        color: AppColors.veryfyBlue,
                       ),
                       const SizedBox(width: 2),
                       Text(
                         'Agent assigné',
                         style: AppTextStyles.bodySmall.copyWith(
                           fontSize: 10,
-                          color: AppColors.primary,
+                          color: AppColors.veryfyBlue,
                         ),
                       ),
                     ],
@@ -587,7 +587,7 @@ class _RequestsPageState extends State<RequestsPage> {
                   '${request['prix_fixe']} FCFA',
                   style: AppTextStyles.bodySmall.copyWith(
                     fontSize: 10,
-                    color: AppColors.primary,
+                    color: AppColors.veryfyBlue,
                     fontWeight: FontWeight.bold,
                   ),
                 ),

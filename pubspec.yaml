@@ -37,9 +37,7 @@ dependencies:
   http: ^1.2.2
   shared_preferences: ^2.2.3
   flutter_inappwebview: ^6.1.5
-  
-  # Timer for automatic carousel
-  # Using native Flutter PageView instead of external package
+  curved_navigation_bar: ^1.0.6
 
 dev_dependencies:
   flutter_test:

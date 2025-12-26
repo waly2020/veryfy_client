@@ -113,7 +113,7 @@ class _ServicesPageState extends State<ServicesPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(e.message),
-          backgroundColor: Colors.red,
+          backgroundColor: AppColors.error,
         ),
       );
     } catch (e) {
@@ -126,7 +126,7 @@ class _ServicesPageState extends State<ServicesPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Une erreur inattendue est survenue.'),
-          backgroundColor: Colors.red,
+          backgroundColor: AppColors.error,
         ),
       );
     }
@@ -196,12 +196,12 @@ class _ServicesPageState extends State<ServicesPage> {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withOpacity(0.1),
+                    color: AppColors.veryfyBlue.withOpacity(0.1),
                     borderRadius: BorderRadius.circular(AppDimensions.radiusS),
                   ),
                   child: Text(
                     'Client #$_currentClientId',
-                    style: AppTextStyles.bodySmall.copyWith(color: AppColors.primary, fontWeight: FontWeight.w600),
+                    style: AppTextStyles.bodySmall.copyWith(color: AppColors.veryfyBlue, fontWeight: FontWeight.w600),
                   ),
                 ),
               const SizedBox(width: AppDimensions.spacingS),
@@ -218,7 +218,7 @@ class _ServicesPageState extends State<ServicesPage> {
                         height: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: AppColors.primary,
+                          color: AppColors.veryfyBlue,
                         ),
                       )
                     : Icon(
@@ -273,10 +273,10 @@ class _ServicesPageState extends State<ServicesPage> {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: isSelected ? AppColors.primary : Colors.white,
+                        color: isSelected ? AppColors.veryfyBlue : Colors.white,
                         borderRadius: BorderRadius.circular(AppDimensions.radiusM),
                         border: Border.all(
-                          color: isSelected ? AppColors.primary : AppColors.border,
+                          color: isSelected ? AppColors.veryfyBlue : AppColors.border,
                         ),
                       ),
                       child: Text(
@@ -299,7 +299,7 @@ class _ServicesPageState extends State<ServicesPage> {
               alignment: Alignment.centerLeft,
               child: Text(
                 _errorMessage!,
-                style: AppTextStyles.bodySmall.copyWith(color: Colors.red),
+                style: AppTextStyles.bodySmall.copyWith(color: AppColors.error),
               ),
             ),
           ],
@@ -542,14 +542,14 @@ class _ServicesPageState extends State<ServicesPage> {
                     Icon(
                       Icons.verified_user,
                       size: 12,
-                      color: AppColors.primary,
+                      color: AppColors.veryfyBlue,
                     ),
                     const SizedBox(width: 3),
                     Text(
                       '${agents.length} agent${agents.length > 1 ? 's' : ''}',
                       style: AppTextStyles.bodySmall.copyWith(
                         fontSize: 10,
-                        color: AppColors.primary,
+                        color: AppColors.veryfyBlue,
                       ),
                     ),
                   ],
@@ -569,9 +569,9 @@ class _ServicesPageState extends State<ServicesPage> {
       case 'en_cours':
         return Colors.blue;
       case 'terminee':
-        return Colors.green;
+        return AppColors.success;
       case 'annulee':
-        return Colors.red;
+        return AppColors.error;
       default:
         return AppColors.textSecondary;
     }
@@ -595,7 +595,7 @@ class _ServicesPageState extends State<ServicesPage> {
   Color _getPriorityColor(String priorite) {
     switch (priorite) {
       case 'urgente':
-        return Colors.red;
+        return AppColors.error;
       case 'haute':
         return Colors.orange;
       case 'normale':

@@ -58,7 +58,7 @@ class _PaymentWebViewPageState extends State<PaymentWebViewPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Paiement effectué avec succès !'),
-          backgroundColor: Colors.green,
+          backgroundColor: AppColors.success,
           duration: Duration(seconds: 3),
         ),
       );
@@ -74,7 +74,7 @@ class _PaymentWebViewPageState extends State<PaymentWebViewPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Paiement'),
-        backgroundColor: AppColors.primary,
+        backgroundColor: AppColors.veryfyBlue,
         foregroundColor: Colors.white,
         leading: IconButton(
           icon: const Icon(Icons.close),
@@ -194,7 +194,7 @@ class _PaymentWebViewPageState extends State<PaymentWebViewPage> {
               child: LinearProgressIndicator(
                 value: _progress,
                 backgroundColor: AppColors.border,
-                valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
+                valueColor: AlwaysStoppedAnimation<Color>(AppColors.veryfyBlue),
               ),
             ),
         ],

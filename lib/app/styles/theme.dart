@@ -11,8 +11,8 @@ class AppTheme {
       
       // Couleurs principales
       colorScheme: const ColorScheme.light(
-        primary: AppColors.primary,
-        secondary: AppColors.primaryLight,
+        primary: AppColors.veryfyBlue,
+        secondary: AppColors.veryfyRed,
         surface: AppColors.surface,
         background: AppColors.background,
         error: AppColors.error,
@@ -35,7 +35,7 @@ class AppTheme {
       // Boutons
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.buttonPrimary,
+          backgroundColor: AppColors.veryfyBlue,
           foregroundColor: AppColors.buttonText,
           elevation: 0,
           shape: RoundedRectangleBorder(
@@ -60,7 +60,7 @@ class AppTheme {
       
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: AppColors.primary,
+          foregroundColor: AppColors.veryfyBlue,
           textStyle: AppTextStyles.buttonMedium,
         ),
       ),
@@ -79,7 +79,7 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-          borderSide: const BorderSide(color: AppColors.borderFocus, width: 2),
+          borderSide: const BorderSide(color: AppColors.veryfyBlue, width: 2),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppDimensions.radiusM),
@@ -107,7 +107,7 @@ class AppTheme {
       // Navigation
       bottomNavigationBarTheme: const BottomNavigationBarThemeData(
         backgroundColor: AppColors.background,
-        selectedItemColor: AppColors.primary,
+        selectedItemColor: AppColors.veryfyBlue,
         unselectedItemColor: AppColors.textSecondary,
         type: BottomNavigationBarType.fixed,
         elevation: 8,

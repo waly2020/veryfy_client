@@ -68,7 +68,6 @@ class _PaymentsPageState extends State<PaymentsPage> {
         _payments = (result['paiements'] as List<dynamic>?)
                 ?.map((p) => p as Map<String, dynamic>)
                 .toList() ?? [];
-        // Pagination disponible dans result['pagination'] si nécessaire
         _isLoading = false;
         _isRefreshing = false;
       });
@@ -82,7 +81,7 @@ class _PaymentsPageState extends State<PaymentsPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(e.message),
-          backgroundColor: Colors.red,
+          backgroundColor: AppColors.error,
         ),
       );
     } catch (e) {
@@ -93,9 +92,9 @@ class _PaymentsPageState extends State<PaymentsPage> {
         _isRefreshing = false;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Une erreur inattendue est survenue.'),
-          backgroundColor: Colors.red,
+        SnackBar(
+          content: const Text('Une erreur inattendue est survenue.'),
+          backgroundColor: AppColors.error,
         ),
       );
     }
@@ -115,6 +114,7 @@ class _PaymentsPageState extends State<PaymentsPage> {
                   ? const Center(child: CircularProgressIndicator())
                   : RefreshIndicator(
                       onRefresh: () => _loadPayments(isRefresh: true),
+                      color: AppColors.veryfyBlue,
                       child: _buildPaymentsList(),
                     ),
             ),
@@ -127,13 +127,13 @@ class _PaymentsPageState extends State<PaymentsPage> {
   Widget _buildHeader() {
     return Container(
       padding: const EdgeInsets.all(AppDimensions.screenPadding),
-      decoration: const BoxDecoration(
-        color: Colors.white,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
         boxShadow: [
           BoxShadow(
-            color: Colors.black12,
+            color: Colors.black.withOpacity(0.05),
             blurRadius: 4,
-            offset: Offset(0, 2),
+            offset: const Offset(0, 2),
           ),
         ],
       ),
@@ -141,21 +141,24 @@ class _PaymentsPageState extends State<PaymentsPage> {
         children: [
           Text(
             'Mes paiements',
-            style: AppTextStyles.titleLarge.copyWith(fontWeight: FontWeight.bold),
+            style: AppTextStyles.titleLarge.copyWith(
+              fontWeight: FontWeight.bold,
+              color: AppColors.veryfyBlue,
+            ),
           ),
           const Spacer(),
           IconButton(
             onPressed: _isRefreshing ? null : () => _loadPayments(isRefresh: true),
             icon: _isRefreshing
                 ? SizedBox(
-                    width: 18,
-                    height: 18,
+                    width: 20,
+                    height: 20,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: AppColors.primary,
+                      color: AppColors.veryfyBlue,
                     ),
                   )
-                : const Icon(Icons.refresh, color: AppColors.textPrimary),
+                : const Icon(Icons.refresh, color: AppColors.veryfyBlue),
           ),
         ],
       ),
@@ -173,16 +176,24 @@ class _PaymentsPageState extends State<PaymentsPage> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.account_balance_wallet, size: 80, color: AppColors.textSecondary),
+                  Icon(
+                    Icons.account_balance_wallet_outlined,
+                    size: 80,
+                    color: AppColors.textSecondary,
+                  ),
                   const SizedBox(height: AppDimensions.spacingM),
                   Text(
                     _errorMessage ?? 'Aucun paiement enregistré',
-                    style: AppTextStyles.titleMedium.copyWith(color: AppColors.textSecondary),
+                    style: AppTextStyles.titleMedium.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                   const SizedBox(height: AppDimensions.spacingS),
                   Text(
                     'Vos paiements apparaîtront ici une fois effectués.',
-                    style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
                     textAlign: TextAlign.center,
                   ),
                 ],
@@ -216,7 +227,6 @@ class _PaymentsPageState extends State<PaymentsPage> {
     String description = payment['description']?.toString() ?? 'Paiement';
     final service = payment['service'] as Map<String, dynamic>?;
     final demande = payment['demande'] as Map<String, dynamic>?;
-    final entreprise = payment['entreprise'] as Map<String, dynamic>?;
     
     if (typePaiement == 'service' && service != null) {
       description = service['nom']?.toString() ?? description;
@@ -225,141 +235,226 @@ class _PaymentsPageState extends State<PaymentsPage> {
     }
 
     final statusData = _getStatusData(status);
+    final isPaid = statusData.label == 'Payé' || statusData.label == 'Remboursé';
 
     return Container(
       margin: const EdgeInsets.only(bottom: AppDimensions.spacingM),
-      padding: const EdgeInsets.all(AppDimensions.spacingM),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(
+          color: AppColors.border,
+          width: 1,
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 4,
+            color: Colors.black.withOpacity(0.03),
+            blurRadius: 8,
             offset: const Offset(0, 2),
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  description,
-                  style: AppTextStyles.titleMedium.copyWith(fontWeight: FontWeight.bold),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const SizedBox(width: AppDimensions.spacingS),
-              if (statusData.label.isNotEmpty)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: statusData.color.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-                  ),
-                  child: Text(
-                    statusData.label,
-                    style: AppTextStyles.bodySmall.copyWith(
-                      color: statusData.color,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: AppDimensions.spacingS),
-          Text(
-            '${amount.toStringAsFixed(0)} FCFA',
-            style: AppTextStyles.titleMedium.copyWith(color: AppColors.primary),
-          ),
-          const SizedBox(height: AppDimensions.spacingS),
-          Row(
-            children: [
-              Icon(Icons.receipt_long, size: 14, color: AppColors.textSecondary),
-              const SizedBox(width: 4),
-              Text(
-                identifier,
-                style: AppTextStyles.bodySmall,
-              ),
-              const Spacer(),
-              Icon(Icons.calendar_today, size: 14, color: AppColors.textSecondary),
-              const SizedBox(width: 4),
-              Text(
-                date.isNotEmpty ? _formatDate(date) : 'Date inconnue',
-                style: AppTextStyles.bodySmall,
-              ),
-            ],
-          ),
-          const SizedBox(height: AppDimensions.spacingS),
-          // Type de paiement et entreprise
-          if (typePaiement.isNotEmpty || entreprise != null) ...[
-            Row(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+          onTap: isPaid
+              ? () {
+                  // TODO: Afficher le détail du paiement ou le reçu
+                }
+              : null,
+          child: Padding(
+            padding: const EdgeInsets.all(AppDimensions.spacingM),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
-                  typePaiement == 'service' 
-                    ? Icons.shopping_cart 
-                    : typePaiement == 'demande_agent'
-                      ? Icons.support_agent
-                      : Icons.payment,
-                  size: 14,
-                  color: AppColors.textSecondary,
-                ),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Text(
-                    typePaiement == 'service' 
-                      ? 'Service'
-                      : typePaiement == 'demande_agent'
-                        ? 'Demande d\'agent'
-                        : typePaiement,
-                    style: AppTextStyles.bodySmall,
-                  ),
-                ),
-                if (entreprise != null)
-                  Text(
-                    entreprise['nom']?.toString() ?? '',
-                    style: AppTextStyles.bodySmall.copyWith(
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.primary,
+                // Ligne principale avec description et statut
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Icône de type de paiement
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: _getPaymentTypeColor(typePaiement).withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(AppDimensions.radiusS),
+                      ),
+                      child: Icon(
+                        _getPaymentTypeIcon(typePaiement),
+                        color: _getPaymentTypeColor(typePaiement),
+                        size: 24,
+                      ),
                     ),
+                    const SizedBox(width: AppDimensions.spacingM),
+                    // Description et détails
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            description,
+                            style: AppTextStyles.bodyLarge.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.veryfyBlueDeep,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 4),
+                          // Référence et date sur une ligne
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.receipt_long_outlined,
+                                size: 14,
+                                color: AppColors.textSecondary,
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  identifier,
+                                  style: AppTextStyles.bodySmall.copyWith(
+                                    color: AppColors.textSecondary,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(width: AppDimensions.spacingS),
+                              Icon(
+                                Icons.calendar_today_outlined,
+                                size: 14,
+                                color: AppColors.textSecondary,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                date.isNotEmpty ? _formatDate(date) : '--/--/----',
+                                style: AppTextStyles.bodySmall.copyWith(
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    // Badge de statut
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: statusData.color.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
+                        border: Border.all(
+                          color: statusData.color.withOpacity(0.3),
+                          width: 1,
+                        ),
+                      ),
+                      child: Text(
+                        statusData.label,
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: statusData.color,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppDimensions.spacingM),
+                const Divider(height: 1),
+                const SizedBox(height: AppDimensions.spacingM),
+                // Montant et actions
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Montant',
+                          style: AppTextStyles.bodySmall.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${amount.toStringAsFixed(0)} FCFA',
+                          style: AppTextStyles.titleMedium.copyWith(
+                            color: AppColors.veryfyBlue,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (isPaid)
+                      TextButton.icon(
+                        onPressed: () {
+                          // TODO: Afficher le reçu
+                        },
+                        icon: const Icon(Icons.receipt_long, size: 18),
+                        label: const Text('Voir reçu'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.veryfyBlue,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppDimensions.spacingM,
+                            vertical: AppDimensions.spacingS,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                // Méthode de paiement si disponible
+                if (method != 'null' && method.isNotEmpty && method != 'Non spécifié') ...[
+                  const SizedBox(height: AppDimensions.spacingS),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.payments_outlined,
+                        size: 14,
+                        color: AppColors.textSecondary,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Méthode : $method',
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
                   ),
+                ],
               ],
             ),
-            const SizedBox(height: AppDimensions.spacingS),
-          ],
-          // Méthode de paiement
-          Row(
-            children: [
-              Icon(Icons.payments_outlined, size: 14, color: AppColors.textSecondary),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Text(
-                  method != 'null' && method.isNotEmpty 
-                    ? 'Méthode : $method'
-                    : 'Méthode non spécifiée',
-                  style: AppTextStyles.bodySmall,
-                ),
-              ),
-              if (statusData.label == 'Payé' || statusData.label == 'Remboursé')
-                TextButton(
-                  onPressed: () {
-                    // TODO: afficher le reçu
-                  },
-                  child: Text(
-                    'Voir le reçu',
-                    style: AppTextStyles.link.copyWith(color: AppColors.primary),
-                  ),
-                ),
-            ],
           ),
-        ],
+        ),
       ),
     );
+  }
+
+  IconData _getPaymentTypeIcon(String typePaiement) {
+    switch (typePaiement.toLowerCase()) {
+      case 'service':
+        return Icons.shopping_cart_outlined;
+      case 'demande_agent':
+        return Icons.support_agent_outlined;
+      default:
+        return Icons.payment_outlined;
+    }
+  }
+
+  Color _getPaymentTypeColor(String typePaiement) {
+    switch (typePaiement.toLowerCase()) {
+      case 'service':
+        return AppColors.veryfyBlue;
+      case 'demande_agent':
+        return AppColors.warning;
+      default:
+        return AppColors.info;
+    }
   }
   
   num? _parseToNum(dynamic value) {
@@ -378,10 +473,10 @@ class _PaymentsPageState extends State<PaymentsPage> {
       case 'confirme':
       case 'paye':
       case 'payé':
-        return _PaymentStatusData('Payé', Colors.green);
+        return _PaymentStatusData('Payé', AppColors.success);
       case 'en_attente':
       case 'pending':
-        return _PaymentStatusData('En attente', Colors.orange);
+        return _PaymentStatusData('En attente', AppColors.warning);
       case 'remboursé':
       case 'rembourse':
       case 'refund':
@@ -391,11 +486,11 @@ class _PaymentsPageState extends State<PaymentsPage> {
       case 'failed':
       case 'refuse':
       case 'refusé':
-        return _PaymentStatusData('Refusé', Colors.red);
+        return _PaymentStatusData('Refusé', AppColors.error);
       case 'annule':
       case 'annulé':
       case 'cancelled':
-        return _PaymentStatusData('Annulé', Colors.grey);
+        return _PaymentStatusData('Annulé', AppColors.textSecondary);
       default:
         return _PaymentStatusData(status, AppColors.textSecondary);
     }
@@ -404,7 +499,7 @@ class _PaymentsPageState extends State<PaymentsPage> {
   String _formatDate(String dateString) {
     try {
       final date = DateTime.parse(dateString);
-      return '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year} ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+      return '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
     } catch (e) {
       return dateString;
     }
@@ -417,5 +512,3 @@ class _PaymentStatusData {
 
   const _PaymentStatusData(this.label, this.color);
 }
-
-

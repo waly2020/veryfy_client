@@ -362,7 +362,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
       expandedHeight: 300.0,
       floating: false,
       pinned: true,
-      backgroundColor: AppColors.primary,
+      backgroundColor: AppColors.veryfyBlue,
       leading: Container(
         margin: const EdgeInsets.all(8),
         decoration: BoxDecoration(
@@ -374,21 +374,6 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
           onPressed: () => Navigator.pop(context),
         ),
       ),
-      actions: [
-        Container(
-          margin: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.9),
-            shape: BoxShape.circle,
-          ),
-          child: IconButton(
-            icon: const Icon(Icons.more_vert, color: AppColors.textPrimary, size: 20),
-            onPressed: () {
-              // TODO: Implémenter le menu
-            },
-          ),
-        ),
-      ],
       flexibleSpace: FlexibleSpaceBar(
         title: const SizedBox.shrink(),
         background: Stack(
@@ -414,7 +399,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
                   fit: BoxFit.cover,
                   errorBuilder: (context, error, stackTrace) {
                     return Container(
-                      color: AppColors.primary,
+                      color: AppColors.veryfyBlue,
                       child: const Center(
                         child: Icon(
                           Icons.business,
@@ -452,7 +437,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.primary,
+                    color: AppColors.veryfyBlue,
                     borderRadius: BorderRadius.circular(AppDimensions.radiusS),
                   ),
                   child: Row(
@@ -518,8 +503,8 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
         children: [
           TabBar(
             controller: _tabController,
-            indicatorColor: AppColors.primary,
-            labelColor: AppColors.primary,
+            indicatorColor: AppColors.veryfyBlue,
+            labelColor: AppColors.veryfyBlue,
             unselectedLabelColor: AppColors.textSecondary,
             labelStyle: AppTextStyles.bodyMedium.copyWith(
               fontWeight: FontWeight.w500,
@@ -566,115 +551,129 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
   }
 
   Widget _buildAboutTab() {
-    return Padding(
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(AppDimensions.screenPadding),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Section À propos
-          _buildSectionTitle('À propos'),
-          const SizedBox(height: AppDimensions.spacingM),
-          
-          Container(
-            padding: const EdgeInsets.all(AppDimensions.spacingM),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.1),
-                  blurRadius: 4,
-                  offset: const Offset(0, 2),
+          // Titre et localisation
+          Text(
+            _enterpriseName,
+            style: AppTextStyles.titleLarge.copyWith(
+              fontWeight: FontWeight.bold,
+              color: AppColors.veryfyBlueDeep,
+            ),
+          ),
+          const SizedBox(height: AppDimensions.spacingS),
+          if (_zonesGeographiques.isNotEmpty)
+            Row(
+              children: [
+                Icon(Icons.location_on_outlined, size: 16, color: AppColors.textSecondary),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    _zonesGeographiques.join(', '),
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
                 ),
               ],
             ),
-            child: Text(
-              _description ?? 'Aucune description disponible.',
-              style: AppTextStyles.bodyMedium,
-            ),
-          ),
-          
-          if (_secteurActivite != null) ...[
-            const SizedBox(height: AppDimensions.spacingM),
-            Container(
-              padding: const EdgeInsets.all(AppDimensions.spacingM),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.1),
-                    blurRadius: 4,
-                    offset: const Offset(0, 2),
+          // Rating
+          if (_reviewCount > 0) ...[
+            const SizedBox(height: AppDimensions.spacingS),
+            Row(
+              children: [
+                const Icon(Icons.star, color: Colors.amber, size: 16),
+                const SizedBox(width: 4),
+                Text(
+                  '${_rating.toStringAsFixed(1)} (${_reviewCount} avis)',
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    fontWeight: FontWeight.w500,
                   ),
-                ],
-              ),
-              child: Row(
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: AppDimensions.spacingL),
+          const Divider(),
+          const SizedBox(height: AppDimensions.spacingL),
+          // Description
+          Text(
+            _description ?? 'Aucune description disponible.',
+            style: AppTextStyles.bodyMedium.copyWith(
+              height: 1.6,
+              color: AppColors.textPrimary,
+            ),
+            maxLines: 5,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: AppDimensions.spacingM),
+          // Informations complémentaires
+          if (_secteurActivite != null) ...[
+            Row(
+              children: [
+                Icon(Icons.work_outline, size: 18, color: AppColors.textSecondary),
+                const SizedBox(width: AppDimensions.spacingS),
+                Text(
+                  _secteurActivite!,
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppDimensions.spacingM),
+          ],
+          if (_telephone != null || _email != null) ...[
+            if (_telephone != null) ...[
+              Row(
                 children: [
-                  Icon(Icons.work, color: AppColors.primary, size: 20),
+                  Icon(Icons.phone_outlined, size: 18, color: AppColors.textSecondary),
                   const SizedBox(width: AppDimensions.spacingS),
                   Text(
-                    'Secteur: $_secteurActivite',
+                    _telephone!,
                     style: AppTextStyles.bodyMedium.copyWith(
-                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSecondary,
                     ),
                   ),
                 ],
               ),
-            ),
-          ],
-          
-          if (_zonesGeographiques.isNotEmpty) ...[
-            const SizedBox(height: AppDimensions.spacingM),
-            Container(
-              padding: const EdgeInsets.all(AppDimensions.spacingM),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.1),
-                    blurRadius: 4,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              const SizedBox(height: AppDimensions.spacingM),
+            ],
+            if (_email != null) ...[
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      Icon(Icons.location_on, color: AppColors.primary, size: 20),
-                      const SizedBox(width: AppDimensions.spacingS),
-                      Text(
-                        'Zones d\'intervention',
-                        style: AppTextStyles.bodyMedium.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
+                  Icon(Icons.email_outlined, size: 18, color: AppColors.textSecondary),
+                  const SizedBox(width: AppDimensions.spacingS),
+                  Expanded(
+                    child: Text(
+                      _email!,
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        color: AppColors.textSecondary,
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: AppDimensions.spacingS),
-                  Wrap(
-                    spacing: AppDimensions.spacingS,
-                    children: _zonesGeographiques.map((zone) => Chip(
-                      label: Text(zone),
-                      backgroundColor: AppColors.primary.withOpacity(0.1),
-                      labelStyle: AppTextStyles.bodySmall.copyWith(
-                        color: AppColors.primary,
-                      ),
-                    )).toList(),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ],
               ),
-            ),
+              const SizedBox(height: AppDimensions.spacingM),
+            ],
           ],
-          
+          const SizedBox(height: AppDimensions.spacingXL),
+          const Divider(),
           const SizedBox(height: AppDimensions.spacingXL),
           
           // Section Statistiques
-          _buildSectionTitle('Nos Statistiques'),
-          const SizedBox(height: AppDimensions.spacingM),
+          Text(
+            'Statistiques',
+            style: AppTextStyles.titleMedium.copyWith(
+              fontWeight: FontWeight.bold,
+              color: AppColors.veryfyBlueDeep,
+            ),
+          ),
+          const SizedBox(height: AppDimensions.spacingL),
 
           Row(
             children: [
@@ -723,10 +722,18 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
           ),
 
           const SizedBox(height: AppDimensions.spacingXL),
+          const Divider(),
+          const SizedBox(height: AppDimensions.spacingXL),
           
           // Section Équipe
-          _buildSectionTitle('Notre Équipe'),
-          const SizedBox(height: AppDimensions.spacingM),
+          Text(
+            'Notre Équipe',
+            style: AppTextStyles.titleMedium.copyWith(
+              fontWeight: FontWeight.bold,
+              color: AppColors.veryfyBlueDeep,
+            ),
+          ),
+          const SizedBox(height: AppDimensions.spacingL),
           
           Container(
             padding: const EdgeInsets.all(AppDimensions.spacingM),
@@ -799,74 +806,64 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
   Widget _buildServicesTab() {
     final services = _services.where((s) => s['actif'] != false).toList();
 
-    return Stack(
-      children: [
-        SingleChildScrollView(
-          padding: EdgeInsets.only(
-            left: AppDimensions.screenPadding,
-            right: AppDimensions.screenPadding,
-            top: AppDimensions.screenPadding,
-            bottom: 100 + MediaQuery.of(context).padding.bottom,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildSectionTitle('Nos Services'),
-              const SizedBox(height: AppDimensions.spacingM),
-              if (_isLoadingServices)
-                const SizedBox(
-                  height: 200,
-                  child: Center(child: CircularProgressIndicator()),
-                )
-              else if (services.isEmpty)
-                SizedBox(
-                  height: 200,
-                  child: Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppDimensions.spacingXL),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.work_outline,
-                            size: 64,
-                            color: AppColors.textSecondary,
-                          ),
-                          const SizedBox(height: AppDimensions.spacingM),
-                          Text(
-                            'Aucun service disponible',
-                            style: AppTextStyles.titleMedium.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ],
+    return SingleChildScrollView(
+      padding: EdgeInsets.only(
+        left: AppDimensions.screenPadding,
+        right: AppDimensions.screenPadding,
+        top: AppDimensions.spacingL,
+        bottom: AppDimensions.spacingXL + MediaQuery.of(context).padding.bottom,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildSectionTitle('Nos Services'),
+          const SizedBox(height: AppDimensions.spacingL),
+          if (_isLoadingServices)
+            const SizedBox(
+              height: 200,
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (services.isEmpty)
+            SizedBox(
+              height: 200,
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppDimensions.spacingXL),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.work_outline,
+                        size: 64,
+                        color: AppColors.textSecondary,
                       ),
-                    ),
+                      const SizedBox(height: AppDimensions.spacingM),
+                      Text(
+                        'Aucun service disponible',
+                        style: AppTextStyles.titleMedium.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
                   ),
-                )
-              else
-                ...services.map((service) => Padding(
-                      padding: const EdgeInsets.only(bottom: AppDimensions.spacingM),
-                      child: _buildServiceCard(
-                        service,
-                        service['nom']?.toString() ?? 'Service',
-                        service['description']?.toString() ?? '',
-                        _formatServicePrice(service),
-                        _getServiceIcon(service['type_service']?.toString()),
-                        _getServiceColor(service['type_service']?.toString()),
-                      ),
-                    )),
-              const SizedBox(height: AppDimensions.spacingL),
-            ],
-          ),
-        ),
-        Positioned(
-          bottom: 0,
-          left: 0,
-          right: 0,
-          child: _buildBookingButton(),
-        ),
-      ],
+                ),
+              ),
+            )
+          else
+            ...services.map((service) => Padding(
+                  padding: const EdgeInsets.only(bottom: AppDimensions.spacingL),
+                  child: _buildServiceCard(
+                    service,
+                    service['nom']?.toString() ?? 'Service',
+                    service['description']?.toString() ?? '',
+                    _formatServicePrice(service),
+                    _getServiceIcon(service['type_service']?.toString()),
+                    _getServiceColor(service['type_service']?.toString()),
+                  ),
+                )),
+          const SizedBox(height: AppDimensions.spacingL),
+        ],
+      ),
     );
   }
 
@@ -926,7 +923,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
             width: 40,
             height: 40,
             decoration: const BoxDecoration(
-              color: AppColors.primary,
+              color: AppColors.veryfyBlue,
               shape: BoxShape.circle,
             ),
             child: IconButton(
@@ -947,40 +944,11 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
     );
   }
 
-  Widget _buildBookingButton() {
-    return SafeArea(
-      top: false,
-      child: Container(
-        width: double.infinity,
-        margin: EdgeInsets.only(
-          left: AppDimensions.screenPadding,
-          right: AppDimensions.screenPadding,
-          top: AppDimensions.spacingM,
-          bottom: AppDimensions.screenPadding,
-        ),
-        child: ElevatedButton(
-          onPressed: _selectedService != null ? () => _showReservationModal() : null,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: _selectedService != null ? AppColors.primary : AppColors.textSecondary,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: AppDimensions.spacingM),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-            ),
-            disabledBackgroundColor: AppColors.border,
-            disabledForegroundColor: AppColors.textSecondary,
-          ),
-          child: Text(
-            _selectedService != null ? 'Réserver maintenant' : 'Sélectionnez un service',
-            style: AppTextStyles.bodyLarge,
-          ),
-        ),
-      ),
-    );
-  }
   
-  void _showReservationModal() {
-    if (_selectedService == null) return;
+  void _showReservationModal(Map<String, dynamic> service) {
+    setState(() {
+      _selectedService = service;
+    });
     
     showModalBottomSheet(
       context: context,
@@ -1169,7 +1137,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
                         prixText,
                         style: AppTextStyles.bodyMedium.copyWith(
                           fontWeight: FontWeight.bold,
-                          color: AppColors.primary,
+                          color: AppColors.veryfyBlue,
                         ),
                       ),
                     ],
@@ -1191,7 +1159,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
                         '${fraisLivraison.toStringAsFixed(0)} FCFA',
                         style: AppTextStyles.bodyMedium.copyWith(
                           fontWeight: FontWeight.bold,
-                          color: AppColors.primary,
+                          color: AppColors.veryfyBlue,
                         ),
                       ),
                     ],
@@ -1215,7 +1183,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
                         '${montantTotal.toStringAsFixed(0)} FCFA',
                         style: AppTextStyles.bodyMedium.copyWith(
                           fontWeight: FontWeight.bold,
-                          color: AppColors.primary,
+                          color: AppColors.veryfyBlue,
                           fontSize: 16,
                         ),
                       ),
@@ -1258,7 +1226,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
                     service,
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
+                    backgroundColor: AppColors.veryfyBlue,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: AppDimensions.spacingM),
                     shape: RoundedRectangleBorder(
@@ -1397,7 +1365,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Impossible de déterminer le montant du paiement'),
-          backgroundColor: Colors.red,
+          backgroundColor: AppColors.error,
         ),
       );
       return;
@@ -1422,7 +1390,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Informations de service invalides'),
-          backgroundColor: Colors.red,
+          backgroundColor: AppColors.error,
         ),
       );
       return;
@@ -1433,7 +1401,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Vous devez être connecté pour effectuer un paiement'),
-          backgroundColor: Colors.red,
+          backgroundColor: AppColors.error,
         ),
       );
       return;
@@ -1493,7 +1461,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Le montant doit être supérieur à 0'),
-            backgroundColor: Colors.red,
+            backgroundColor: AppColors.error,
           ),
         );
         return;
@@ -1533,7 +1501,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Erreur: URL de redirection non disponible'),
-            backgroundColor: Colors.red,
+            backgroundColor: AppColors.error,
           ),
         );
         return;
@@ -1572,7 +1540,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Erreur lors de l\'initiation du paiement: ${e.toString()}'),
-          backgroundColor: Colors.red,
+          backgroundColor: AppColors.error,
           duration: const Duration(seconds: 5),
         ),
       );
@@ -1585,7 +1553,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
       title,
       style: AppTextStyles.titleMedium.copyWith(
         fontWeight: FontWeight.bold,
-        color: AppColors.primary,
+        color: AppColors.veryfyBlue,
       ),
     );
   }
@@ -1635,11 +1603,11 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
       children: [
         CircleAvatar(
           radius: 30,
-          backgroundColor: AppColors.primary.withOpacity(0.1),
+          backgroundColor: AppColors.veryfyBlue.withOpacity(0.1),
           child: Text(
             initials.toUpperCase(),
             style: AppTextStyles.titleMedium.copyWith(
-              color: AppColors.primary,
+              color: AppColors.veryfyBlue,
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -1691,114 +1659,156 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
     IconData icon,
     Color color,
   ) {
-    final isSelected = _selectedService != null &&
-        _selectedService!['id'] == service['id'];
+    final documents = service['documents'] as List<dynamic>?;
+    final imageDocuments = documents != null
+        ? documents
+            .whereType<Map<String, dynamic>>()
+            .where((doc) => _isImageDocument(doc))
+            .toList()
+        : <Map<String, dynamic>>[];
+    final firstImage = imageDocuments.isNotEmpty ? imageDocuments.first : null;
+    final imageUrl = firstImage != null
+        ? _buildImageUrl(firstImage['chemin_fichier']?.toString())
+        : null;
     
-    return InkWell(
-      onTap: () {
-        setState(() {
-          _selectedService = isSelected ? null : service;
-        });
-      },
-      borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-      child: Container(
-        padding: const EdgeInsets.all(AppDimensions.spacingM),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary.withOpacity(0.1) : Colors.white,
-          borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-          border: Border.all(
-            color: isSelected ? AppColors.primary : AppColors.border,
-            width: isSelected ? 2 : 1,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.1),
-              blurRadius: 4,
-              offset: const Offset(0, 2),
+    final typeService = service['type_service']?.toString() ?? '';
+    final buttonText = _getReservationConfirmButtonText(typeService);
+    
+    return Card(
+      elevation: 2,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Image du service
+          ClipRRect(
+            borderRadius: const BorderRadius.only(
+              topLeft: Radius.circular(AppDimensions.radiusL),
+              topRight: Radius.circular(AppDimensions.radiusL),
             ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Images du service si disponibles
-            ..._buildServiceImages(service),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 50,
-                  height: 50,
-                  decoration: BoxDecoration(
-                    color: color.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(AppDimensions.radiusS),
-                  ),
-                  child: Icon(icon, color: color, size: 24),
-                ),
-                const SizedBox(width: AppDimensions.spacingM),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              title,
-                              style: AppTextStyles.bodyMedium.copyWith(
-                                fontWeight: FontWeight.w600,
-                                color: isSelected ? AppColors.primary : AppColors.textPrimary,
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
+            child: SizedBox(
+              height: 180,
+              width: double.infinity,
+              child: imageUrl != null && imageUrl.isNotEmpty
+                  ? Image.network(
+                      imageUrl,
+                      fit: BoxFit.cover,
+                      loadingBuilder: (context, child, loadingProgress) {
+                        if (loadingProgress == null) return child;
+                        return Container(
+                          color: AppColors.border,
+                          child: Center(
+                            child: CircularProgressIndicator(
+                              value: loadingProgress.expectedTotalBytes != null
+                                  ? loadingProgress.cumulativeBytesLoaded /
+                                      loadingProgress.expectedTotalBytes!
+                                  : null,
                             ),
                           ),
-                          if (isSelected)
-                            Icon(
-                              Icons.check_circle,
-                              color: AppColors.primary,
-                              size: 20,
-                            ),
-                        ],
+                        );
+                      },
+                      errorBuilder: (context, error, stackTrace) {
+                        return Container(
+                          color: AppColors.border,
+                          child: Icon(icon, size: 64, color: color),
+                        );
+                      },
+                    )
+                  : Container(
+                      color: AppColors.border,
+                      child: Icon(icon, size: 64, color: color),
+                    ),
+            ),
+          ),
+          // Contenu de la card
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Titre et type
+                Text(
+                  title,
+                  style: AppTextStyles.bodyLarge.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.veryfyBlueDeep,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _getServiceTypeLabel(typeService),
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: color,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                // Description
+                Text(
+                  description.isNotEmpty
+                      ? description
+                      : 'Aucune description disponible',
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: AppColors.textSecondary,
+                    height: 1.4,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                // Infos spécifiques (stock, durée, etc.)
+                if (_buildServiceSpecificInfo(service, compact: true).isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  ..._buildServiceSpecificInfo(service, compact: true),
+                ],
+                const SizedBox(height: 16),
+                // Prix
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Prix',
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: AppColors.textSecondary,
                       ),
-                      const SizedBox(height: 4),
-                      // Afficher le type de service
-                      Text(
-                        _getServiceTypeLabel(service['type_service']?.toString()),
-                        style: AppTextStyles.bodySmall.copyWith(
-                          color: color,
-                          fontWeight: FontWeight.w600,
-                        ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      price,
+                      style: AppTextStyles.titleMedium.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.veryfyBlue,
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        description,
-                        style: AppTextStyles.bodySmall.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                // Bouton - Pleine largeur
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () => _showReservationModal(service),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.veryfyBlue,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 14,
                       ),
-                      // Afficher les infos spécifiques selon le type
-                      ..._buildServiceSpecificInfo(service),
-                      const SizedBox(height: 4),
-                      Text(
-                        price,
-                        style: AppTextStyles.bodySmall.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.primary,
-                          fontSize: 12,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppDimensions.radiusM),
                       ),
-                    ],
+                    ),
+                    child: Text(buttonText),
                   ),
                 ),
               ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -1893,26 +1903,28 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
   }
 
   /// Construit les widgets d'infos spécifiques selon le type de service
-  List<Widget> _buildServiceSpecificInfo(Map<String, dynamic> service) {
+  List<Widget> _buildServiceSpecificInfo(Map<String, dynamic> service, {bool compact = false}) {
     final typeService = service['type_service']?.toString() ?? '';
     final champs = _parseChampsPersonnalises(service);
+    final iconSize = compact ? 16.0 : 16.0;
+    final spacing = compact ? AppDimensions.spacingS : 4.0;
+    final textStyle = compact 
+        ? AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary)
+        : AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary, fontSize: 11);
     
     switch (typeService) {
       case 'vente_produit':
         final stock = _parseToNum(champs['quantite_disponible'] ?? champs['stock_actuel']);
         if (stock != null) {
           return [
-            const SizedBox(height: 4),
+            SizedBox(height: spacing),
             Row(
               children: [
-                Icon(Icons.inventory_2, size: 14, color: AppColors.textSecondary),
-                const SizedBox(width: 4),
+                Icon(Icons.inventory_2_outlined, size: iconSize, color: AppColors.textSecondary),
+                SizedBox(width: compact ? 6 : 4),
                 Text(
-                  'Stock: ${stock.toStringAsFixed(0)}',
-                  style: AppTextStyles.bodySmall.copyWith(
-                    color: AppColors.textSecondary,
-                    fontSize: 11,
-                  ),
+                  compact ? 'Stock: ${stock.toStringAsFixed(0)}' : 'Stock: ${stock.toStringAsFixed(0)}',
+                  style: textStyle,
                 ),
               ],
             ),
@@ -1923,17 +1935,14 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
         final duree = _parseToNum(champs['duree_rdv_minutes']);
         if (duree != null) {
           return [
-            const SizedBox(height: 4),
+            SizedBox(height: spacing),
             Row(
               children: [
-                Icon(Icons.access_time, size: 14, color: AppColors.textSecondary),
-                const SizedBox(width: 4),
+                Icon(Icons.access_time_outlined, size: iconSize, color: AppColors.textSecondary),
+                SizedBox(width: compact ? 6 : 4),
                 Text(
-                  'Durée: ${duree.toStringAsFixed(0)} min',
-                  style: AppTextStyles.bodySmall.copyWith(
-                    color: AppColors.textSecondary,
-                    fontSize: 11,
-                  ),
+                  compact ? 'Durée: ${duree.toStringAsFixed(0)} min' : 'Durée: ${duree.toStringAsFixed(0)} minutes',
+                  style: textStyle,
                 ),
               ],
             ),
@@ -1944,13 +1953,16 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
         final unitePrix = champs['unite_prix']?.toString();
         if (unitePrix != null && unitePrix != 'forfait') {
           return [
-            const SizedBox(height: 4),
-            Text(
-              'Unité: $unitePrix',
-              style: AppTextStyles.bodySmall.copyWith(
-                color: AppColors.textSecondary,
-                fontSize: 11,
-              ),
+            SizedBox(height: spacing),
+            Row(
+              children: [
+                Icon(Icons.info_outline, size: iconSize, color: AppColors.textSecondary),
+                SizedBox(width: compact ? 6 : 4),
+                Text(
+                  'Unité: $unitePrix',
+                  style: textStyle,
+                ),
+              ],
             ),
           ];
         }
@@ -1977,11 +1989,11 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
       case 'vente_produit':
         return Colors.blue;
       case 'prise_rdv':
-        return Colors.green;
+        return AppColors.success;
       case 'prestation_service':
         return Colors.orange;
       default:
-        return AppColors.primary;
+        return AppColors.veryfyBlue;
     }
   }
 
@@ -2015,90 +2027,6 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
     return ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'].contains(extension);
   }
 
-  /// Construit les widgets pour afficher les images du service
-  List<Widget> _buildServiceImages(Map<String, dynamic> service) {
-    final documents = service['documents'] as List<dynamic>?;
-    if (documents == null || documents.isEmpty) {
-      return [];
-    }
-
-    // Filtrer seulement les documents images
-    final imageDocuments = documents
-        .whereType<Map<String, dynamic>>()
-        .where((doc) => _isImageDocument(doc))
-        .toList();
-
-    if (imageDocuments.isEmpty) {
-      return [];
-    }
-
-    // Prendre seulement les 3 premières images
-    final imagesToShow = imageDocuments.take(3).toList();
-
-    return [
-      const SizedBox(height: AppDimensions.spacingS),
-      SizedBox(
-        height: 120,
-        child: ListView.builder(
-          scrollDirection: Axis.horizontal,
-          itemCount: imagesToShow.length,
-          itemBuilder: (context, index) {
-            final doc = imagesToShow[index];
-            final cheminFichier = doc['chemin_fichier']?.toString();
-            if (cheminFichier == null || cheminFichier.isEmpty) {
-              return const SizedBox.shrink();
-            }
-
-            final imageUrl = _buildImageUrl(cheminFichier);
-
-            return Container(
-              width: 120,
-              height: 120,
-              margin: EdgeInsets.only(
-                right: index < imagesToShow.length - 1 ? AppDimensions.spacingS : 0,
-              ),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(AppDimensions.radiusS),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(AppDimensions.radiusS),
-                child: Image.network(
-                  imageUrl,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) {
-                    return Container(
-                      color: AppColors.border,
-                      child: const Icon(
-                        Icons.broken_image,
-                        color: AppColors.textSecondary,
-                      ),
-                    );
-                  },
-                  loadingBuilder: (context, child, loadingProgress) {
-                    if (loadingProgress == null) return child;
-                    return Container(
-                      color: AppColors.border,
-                      child: Center(
-                        child: CircularProgressIndicator(
-                          value: loadingProgress.expectedTotalBytes != null
-                              ? loadingProgress.cumulativeBytesLoaded /
-                                  loadingProgress.expectedTotalBytes!
-                              : null,
-                          strokeWidth: 2,
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            );
-          },
-        ),
-      ),
-      const SizedBox(height: AppDimensions.spacingM),
-    ];
-  }
 }
 
 class _TabBarDelegate extends SliverPersistentHeaderDelegate {

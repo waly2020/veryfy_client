@@ -1,35 +1,41 @@
 import 'package:flutter/material.dart';
 
 class AppColors {
-  // Couleurs principales identifiées dans la maquette
-  static const Color primary = Color(0xFFFF6B35); // Orange vif
-  static const Color primaryDark = Color(0xFFE55A2B); // Orange plus foncé
-  static const Color primaryLight = Color(0xFFFF8A65); // Orange plus clair
+  // Nouvelle palette Veryfy
+  static const Color veryfyBlue = Color(0xFF0B1F3A);
+  static const Color veryfyBlueDeep = Color(0xFF07101E);
+  static const Color veryfyRed = Color(0xFFC7182A);
+  static const Color veryfyCream = Color(0xFFF7F4EF);
+  
+  // Couleurs principales (aliases pour compatibilité)
+  static const Color primary = veryfyBlue;
+  static const Color primaryDark = veryfyBlueDeep;
+  static const Color accent = veryfyRed;
   
   // Couleurs de fond
-  static const Color background = Color(0xFFFFFFFF); // Blanc
-  static const Color surface = Color(0xFFF5F5F5); // Gris très clair (fond des champs)
+  static const Color background = veryfyCream;
+  static const Color surface = Color(0xFFFFFFFF); // Blanc pour les cartes
   
   // Couleurs de texte
-  static const Color textPrimary = Color(0xFF212121); // Gris foncé/Noir
-  static const Color textSecondary = Color(0xFF757575); // Gris moyen
-  static const Color textHint = Color(0xFFBDBDBD); // Gris clair (placeholders)
+  static const Color textPrimary = veryfyBlueDeep;
+  static const Color textSecondary = Color(0xFF6B7280); // Gris moyen
+  static const Color textHint = Color(0xFF9CA3AF); // Gris clair (placeholders)
   
   // Couleurs d'état
-  static const Color success = Color(0xFF4CAF50); // Vert
-  static const Color error = Color(0xFFF44336); // Rouge
-  static const Color warning = Color(0xFFFF9800); // Orange
-  static const Color info = Color(0xFF2196F3); // Bleu
+  static const Color success = Color(0xFF10B981); // Vert
+  static const Color error = veryfyRed;
+  static const Color warning = Color(0xFFF59E0B); // Orange
+  static const Color info = veryfyBlue;
   
   // Couleurs de bordure
-  static const Color border = Color(0xFFE0E0E0); // Gris clair
-  static const Color borderFocus = Color(0xFFFF6B35); // Orange (focus)
+  static const Color border = Color(0xFFE5E7EB); // Gris clair
+  static const Color borderFocus = veryfyBlue;
   
   // Couleurs de bouton
-  static const Color buttonPrimary = Color(0xFFFF6B35); // Orange
-  static const Color buttonSecondary = Color(0xFFFFFFFF); // Blanc
-  static const Color buttonText = Color(0xFFFFFFFF); // Blanc sur bouton orange
-  static const Color buttonTextSecondary = Color(0xFF212121); // Noir sur bouton blanc
+  static const Color buttonPrimary = veryfyBlue;
+  static const Color buttonSecondary = Color(0xFFFFFFFF);
+  static const Color buttonText = Color(0xFFFFFFFF); // Blanc sur bouton bleu
+  static const Color buttonTextSecondary = veryfyBlueDeep;
   
   // Couleurs Google
   static const Color googleBlue = Color(0xFF4285F4);
