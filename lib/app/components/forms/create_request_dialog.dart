@@ -13,6 +13,7 @@ class CreateRequestDialog extends StatefulWidget {
   final String? title;
   final String defaultType;
   final int? defaultEntrepriseId;
+  final int? defaultTacheId;
 
   const CreateRequestDialog({
     super.key,
@@ -20,6 +21,7 @@ class CreateRequestDialog extends StatefulWidget {
     this.title,
     this.defaultType = 'enrollement',
     this.defaultEntrepriseId,
+    this.defaultTacheId,
   });
 
   @override
@@ -32,6 +34,7 @@ class CreateRequestDialog extends StatefulWidget {
     String? title,
     String? defaultType,
     int? defaultEntrepriseId,
+    int? defaultTacheId,
   }) {
     return showModalBottomSheet<bool>(
       context: context,
@@ -44,6 +47,7 @@ class CreateRequestDialog extends StatefulWidget {
         title: title,
         defaultType: defaultType ?? 'enrollement',
         defaultEntrepriseId: defaultEntrepriseId,
+        defaultTacheId: defaultTacheId,
       ),
     );
   }
@@ -335,7 +339,7 @@ class _CreateRequestDialogState extends State<CreateRequestDialog> {
       debugPrint('[CreateRequestDialog] Creating request with payload: '
           '{client_id: $clientId, titre: ${_titreController.text.trim()}, '
           'type: $_selectedType, priorite: $prioriteValue, statut: $statutValue, '
-          'entreprise_id: ${widget.defaultEntrepriseId}}');
+          'entreprise_id: ${widget.defaultEntrepriseId}, tache_id: ${widget.defaultTacheId}}');
 
       await _requestService.createClientRequest(
         clientId: clientId,
@@ -345,6 +349,7 @@ class _CreateRequestDialogState extends State<CreateRequestDialog> {
         priorite: prioriteValue,
         statut: statutValue,
         entrepriseId: widget.defaultEntrepriseId,
+        tacheId: widget.defaultTacheId,
       );
 
       if (!mounted) return;

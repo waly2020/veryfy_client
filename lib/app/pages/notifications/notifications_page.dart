@@ -35,7 +35,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
       'time': 'Il y a 1 heure',
       'isRead': false,
       'icon': Icons.check_circle,
-      'color': Colors.green,
+      'color': AppColors.success,
     },
     {
       'id': '3',
@@ -55,7 +55,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
       'time': 'Il y a 3 heures',
       'isRead': true,
       'icon': Icons.payment,
-      'color': Colors.green,
+      'color': AppColors.success,
     },
     {
       'id': '5',
@@ -75,7 +75,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
       'time': 'Il y a 1 jour',
       'isRead': true,
       'icon': Icons.local_offer,
-      'color': AppColors.primary,
+      'color': AppColors.veryfyBlue,
     },
     {
       'id': '7',
@@ -95,7 +95,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
       'time': 'Il y a 3 jours',
       'isRead': true,
       'icon': Icons.check_circle_outline,
-      'color': Colors.green,
+      'color': AppColors.success,
     },
   ];
 
@@ -187,7 +187,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 vertical: 4,
               ),
               decoration: BoxDecoration(
-                color: AppColors.primary,
+                color: AppColors.veryfyBlue,
                 borderRadius: BorderRadius.circular(AppDimensions.radiusL),
               ),
               child: Text(
@@ -206,7 +206,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
               child: Text(
                 'Tout marquer comme lu',
                 style: AppTextStyles.link.copyWith(
-                  color: AppColors.primary,
+                  color: AppColors.veryfyBlue,
                 ),
               ),
             ),
@@ -239,10 +239,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
                   vertical: AppDimensions.spacingS,
                 ),
                 decoration: BoxDecoration(
-                  color: isSelected ? AppColors.primary : Colors.white,
+                  color: isSelected ? AppColors.veryfyBlue : Colors.white,
                   borderRadius: BorderRadius.circular(AppDimensions.radiusL),
                   border: Border.all(
-                    color: isSelected ? AppColors.primary : AppColors.border,
+                    color: isSelected ? AppColors.veryfyBlue : AppColors.border,
                   ),
                 ),
                 child: Text(
@@ -313,7 +313,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: AppDimensions.spacingL),
         decoration: BoxDecoration(
-          color: Colors.red,
+          color: AppColors.error,
           borderRadius: BorderRadius.circular(AppDimensions.radiusM),
         ),
         child: const Icon(Icons.delete, color: Colors.white),
@@ -331,10 +331,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
           margin: const EdgeInsets.only(bottom: AppDimensions.spacingM),
           padding: const EdgeInsets.all(AppDimensions.spacingM),
           decoration: BoxDecoration(
-            color: isRead ? Colors.white : AppColors.primary.withOpacity(0.05),
+            color: isRead ? Colors.white : AppColors.veryfyBlue.withOpacity(0.05),
             borderRadius: BorderRadius.circular(AppDimensions.radiusM),
             border: Border.all(
-              color: isRead ? AppColors.border : AppColors.primary.withOpacity(0.3),
+              color: isRead ? AppColors.border : AppColors.veryfyBlue.withOpacity(0.3),
             ),
             boxShadow: [
               BoxShadow(
@@ -384,7 +384,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                             width: 8,
                             height: 8,
                             decoration: const BoxDecoration(
-                              color: AppColors.primary,
+                              color: AppColors.veryfyBlue,
                               shape: BoxShape.circle,
                             ),
                           ),

@@ -49,44 +49,75 @@ class _LoginPageState extends State<LoginPage> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                // Titre d'accueil
-                _buildWelcomeTitle(),
-                
-                const SizedBox(height: AppDimensions.spacingXXL),
-                
-                // Champ Email
-                _buildEmailField(),
-                
-                const SizedBox(height: AppDimensions.spacingL),
-                
-                // Champ Mot de passe
-                _buildPasswordField(),
-                
-                const SizedBox(height: AppDimensions.spacingXL),
-                
-                // Bouton de connexion
-                _buildLoginButton(),
-                if (_errorMessage != null) ...[
-                  const SizedBox(height: AppDimensions.spacingS),
-                  Text(
-                    _errorMessage!,
-                    style: AppTextStyles.bodySmall.copyWith(color: Colors.red),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-                const SizedBox(height: AppDimensions.spacingL),
-                
-                // Lien d'inscription
-                _buildSignUpLink(),
-                
-                const SizedBox(height: AppDimensions.spacingXXL),
-                
-                // Bouton Google
-                _buildGoogleButton(),
+                  // Logo Veryfy
+                  _buildLogo(),
+                  
+                  const SizedBox(height: AppDimensions.spacingXXL),
+                  
+                  // Titre d'accueil
+                  _buildWelcomeTitle(),
+                  
+                  const SizedBox(height: AppDimensions.spacingXL),
+                  
+                  // Champ Email
+                  _buildEmailField(),
+                  
+                  const SizedBox(height: AppDimensions.spacingL),
+                  
+                  // Champ Mot de passe
+                  _buildPasswordField(),
+                  
+                  const SizedBox(height: AppDimensions.spacingM),
+                  
+                  // Lien mot de passe oublié
+                  _buildForgotPasswordLink(),
+                  
+                  const SizedBox(height: AppDimensions.spacingXL),
+                  
+                  // Bouton de connexion
+                  _buildLoginButton(),
+                  
+                  if (_errorMessage != null) ...[
+                    const SizedBox(height: AppDimensions.spacingM),
+                    _buildErrorMessage(),
+                  ],
+                  
+                  const SizedBox(height: AppDimensions.spacingXL),
+                  
+                  // Divider avec texte
+                  _buildDivider(),
+                  
+                  const SizedBox(height: AppDimensions.spacingXL),
+                  
+                  // Bouton Google
+                  _buildGoogleButton(),
+                  
+                  const SizedBox(height: AppDimensions.spacingXL),
+                  
+                  // Lien d'inscription
+                  _buildSignUpLink(),
                 ],
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLogo() {
+    return Center(
+      child: Container(
+        width: 80,
+        height: 80,
+        decoration: BoxDecoration(
+          color: AppColors.veryfyBlue,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: const Icon(
+          Icons.verified_user,
+          color: Colors.white,
+          size: 40,
         ),
       ),
     );
@@ -97,29 +128,18 @@ class _LoginPageState extends State<LoginPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Connectez-vous',
+          'Bon retour !',
           style: AppTextStyles.titleLarge.copyWith(
-            color: AppColors.primary,
-            fontSize: 28,
+            color: AppColors.veryfyBlue,
+            fontSize: 32,
             fontWeight: FontWeight.bold,
           ),
         ),
         const SizedBox(height: AppDimensions.spacingS),
         Text(
-          'simplement, et choisissez',
-          style: AppTextStyles.titleLarge.copyWith(
-            color: AppColors.textPrimary,
-            fontSize: 24,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        const SizedBox(height: AppDimensions.spacingS),
-        Text(
-          'un prestataire vérifié.',
-          style: AppTextStyles.titleLarge.copyWith(
-            color: AppColors.textPrimary,
-            fontSize: 24,
-            fontWeight: FontWeight.w500,
+          'Connectez-vous pour continuer',
+          style: AppTextStyles.bodyLarge.copyWith(
+            color: AppColors.textSecondary,
           ),
         ),
       ],
@@ -131,16 +151,46 @@ class _LoginPageState extends State<LoginPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Email address',
-          style: AppTextStyles.labelMedium,
+          'Email',
+          style: AppTextStyles.labelMedium.copyWith(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w600,
+          ),
         ),
         const SizedBox(height: AppDimensions.spacingS),
         TextFormField(
           controller: _emailController,
           keyboardType: TextInputType.emailAddress,
+          style: AppTextStyles.bodyMedium,
           decoration: InputDecoration(
-            hintText: 'septa.git@gmail.com',
+            hintText: 'votre@email.com',
             hintStyle: AppTextStyles.hint,
+            filled: true,
+            fillColor: AppColors.surface,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+              borderSide: const BorderSide(color: AppColors.border),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+              borderSide: const BorderSide(color: AppColors.border),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+              borderSide: const BorderSide(color: AppColors.veryfyBlue, width: 2),
+            ),
+            errorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+              borderSide: const BorderSide(color: AppColors.error),
+            ),
+            focusedErrorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+              borderSide: const BorderSide(color: AppColors.error, width: 2),
+            ),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.spacingM,
+              vertical: AppDimensions.spacingM,
+            ),
           ),
           validator: (value) {
             if (value == null || value.isEmpty) {
@@ -162,15 +212,41 @@ class _LoginPageState extends State<LoginPage> {
       children: [
         Text(
           'Mot de passe',
-          style: AppTextStyles.labelMedium,
+          style: AppTextStyles.labelMedium.copyWith(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w600,
+          ),
         ),
         const SizedBox(height: AppDimensions.spacingS),
         TextFormField(
           controller: _passwordController,
           obscureText: !_isPasswordVisible,
+          style: AppTextStyles.bodyMedium,
           decoration: InputDecoration(
-            hintText: '•••••••••••••••',
+            hintText: '••••••••',
             hintStyle: AppTextStyles.hint,
+            filled: true,
+            fillColor: AppColors.surface,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+              borderSide: const BorderSide(color: AppColors.border),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+              borderSide: const BorderSide(color: AppColors.border),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+              borderSide: const BorderSide(color: AppColors.veryfyBlue, width: 2),
+            ),
+            errorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+              borderSide: const BorderSide(color: AppColors.error),
+            ),
+            focusedErrorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+              borderSide: const BorderSide(color: AppColors.error, width: 2),
+            ),
             suffixIcon: IconButton(
               icon: Icon(
                 _isPasswordVisible ? Icons.visibility : Icons.visibility_off,
@@ -182,13 +258,17 @@ class _LoginPageState extends State<LoginPage> {
                 });
               },
             ),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.spacingM,
+              vertical: AppDimensions.spacingM,
+            ),
           ),
           validator: (value) {
             if (value == null || value.isEmpty) {
               return 'Veuillez saisir votre mot de passe';
             }
-            if (value.length < 6) {
-              return 'Le mot de passe doit contenir au moins 6 caractères';
+            if (value.length < 8) {
+              return 'Le mot de passe doit contenir au moins 8 caractères';
             }
             return null;
           },
@@ -197,38 +277,73 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  Widget _buildLoginButton() {
-    return ElevatedButton(
-      onPressed: _isLoading ? null : _handleLogin,
-      child: _isLoading
-          ? const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-            )
-          : const Text('Se connecter'),
+  Widget _buildForgotPasswordLink() {
+    return Align(
+      alignment: Alignment.centerRight,
+      child: TextButton(
+        onPressed: () {
+          // TODO: Implémenter la récupération de mot de passe
+        },
+        child: Text(
+          'Mot de passe oublié ?',
+          style: AppTextStyles.link.copyWith(
+            color: AppColors.veryfyBlue,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
     );
   }
 
-  Widget _buildSignUpLink() {
-    return RichText(
-      textAlign: TextAlign.center,
-      text: TextSpan(
-        style: AppTextStyles.bodyMedium,
-        children: [
-          const TextSpan(
-            text: 'Vous n\'avez pas encore de compte ? ',
-            style: TextStyle(color: AppColors.textPrimary),
+  Widget _buildLoginButton() {
+    return SizedBox(
+      height: 56,
+      child: ElevatedButton(
+        onPressed: _isLoading ? null : _handleLogin,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.veryfyBlue,
+          foregroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppDimensions.radiusM),
           ),
-          WidgetSpan(
-            child: GestureDetector(
-              onTap: _navigateToRegister,
-              child: Text(
-                'Inscrivez-vous ici',
-                style: AppTextStyles.link.copyWith(
-                  decoration: TextDecoration.underline,
+          elevation: 0,
+        ),
+        child: _isLoading
+            ? const SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                ),
+              )
+            : Text(
+                'Se connecter',
+                style: AppTextStyles.bodyLarge.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
+      ),
+    );
+  }
+
+  Widget _buildErrorMessage() {
+    return Container(
+      padding: const EdgeInsets.all(AppDimensions.spacingM),
+      decoration: BoxDecoration(
+        color: AppColors.error.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+        border: Border.all(color: AppColors.error.withOpacity(0.3)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.error_outline, color: AppColors.error, size: 20),
+          const SizedBox(width: AppDimensions.spacingS),
+          Expanded(
+            child: Text(
+              _errorMessage!,
+              style: AppTextStyles.bodySmall.copyWith(color: AppColors.error),
             ),
           ),
         ],
@@ -236,31 +351,53 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
+  Widget _buildDivider() {
+    return Row(
+      children: [
+        Expanded(child: Divider(color: AppColors.border, thickness: 1)),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spacingM),
+          child: Text(
+            'OU',
+            style: AppTextStyles.bodySmall.copyWith(
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+        Expanded(child: Divider(color: AppColors.border, thickness: 1)),
+      ],
+    );
+  }
+
   Widget _buildGoogleButton() {
-    return OutlinedButton.icon(
-      onPressed: _handleGoogleLogin,
-      icon: _buildGoogleIcon(),
-      label: const Text(
-        'Connexion avec Google',
-        style: TextStyle(
-          color: AppColors.textPrimary,
-          fontWeight: FontWeight.w500,
+    return SizedBox(
+      height: 56,
+      child: OutlinedButton.icon(
+        onPressed: _handleGoogleLogin,
+        icon: _buildGoogleIcon(),
+        label: Text(
+          'Continuer avec Google',
+          style: AppTextStyles.bodyMedium.copyWith(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w600,
+          ),
         ),
-      ),
-      style: OutlinedButton.styleFrom(
-        side: const BorderSide(color: AppColors.border),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+        style: OutlinedButton.styleFrom(
+          side: const BorderSide(color: AppColors.border, width: 1.5),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+          ),
+          backgroundColor: AppColors.surface,
         ),
-        minimumSize: const Size(double.infinity, AppDimensions.buttonHeight),
       ),
     );
   }
 
   Widget _buildGoogleIcon() {
     return Container(
-      width: 20,
-      height: 20,
+      width: 24,
+      height: 24,
       decoration: const BoxDecoration(
         image: DecorationImage(
           image: NetworkImage(
@@ -269,6 +406,31 @@ class _LoginPageState extends State<LoginPage> {
           fit: BoxFit.contain,
         ),
       ),
+    );
+  }
+
+  Widget _buildSignUpLink() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text(
+          'Pas encore de compte ? ',
+          style: AppTextStyles.bodyMedium.copyWith(
+            color: AppColors.textSecondary,
+          ),
+        ),
+        GestureDetector(
+          onTap: _navigateToRegister,
+          child: Text(
+            'S\'inscrire',
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: AppColors.veryfyBlue,
+              fontWeight: FontWeight.w600,
+              decoration: TextDecoration.underline,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -303,12 +465,6 @@ class _LoginPageState extends State<LoginPage> {
         _isLoading = false;
         _errorMessage = e.message;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.message),
-          backgroundColor: Colors.red,
-        ),
-      );
     } catch (e) {
       if (!mounted) return;
       debugPrint('[LoginPage] Unexpected error: $e');
@@ -316,18 +472,12 @@ class _LoginPageState extends State<LoginPage> {
         _isLoading = false;
         _errorMessage = 'Une erreur inattendue est survenue.';
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Une erreur inattendue est survenue.'),
-          backgroundColor: Colors.red,
-        ),
-      );
     }
   }
 
   void _handleGoogleLogin() {
     // TODO: Implémenter la connexion Google
-    print('Connexion Google');
+    debugPrint('Connexion Google');
   }
 
   void _navigateToRegister() {

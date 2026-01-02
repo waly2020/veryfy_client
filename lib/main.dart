@@ -3,6 +3,7 @@ import 'app/styles/theme.dart';
 import 'app/pages/auth/login_page.dart';
 import 'app/layouts/main_layout.dart';
 import 'app/services/session_manager.dart';
+import 'app/pages/payments/payments_page.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -15,13 +16,14 @@ class VeryfyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'VERYFY Client',
+      title: 'veryfy',
       theme: AppTheme.lightTheme,
       home: const SessionGate(),
       debugShowCheckedModeBanner: false,
       routes: {
         '/main': (context) => const MainLayout(),
         '/login': (context) => const LoginPage(),
+        '/payments': (context) => const PaymentsPage(),
       },
     );
   }

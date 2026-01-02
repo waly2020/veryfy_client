@@ -1,6 +1,13 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
+import '../../config/app_config.dart';
+import '../../services/api_client.dart';
 import '../../services/enterprise_service.dart';
+import '../../services/payment_service.dart';
+import '../../services/session_manager.dart';
+import '../payment/payment_webview_page.dart';
 import '../../styles/colors.dart';
 import '../../styles/text_styles.dart';
 import '../../styles/dimensions.dart';
@@ -31,6 +38,12 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
   Map<String, dynamic>? _selectedService;
   bool get _isLoading => _isLoadingDetail || _isLoadingStats;
   final _enterpriseService = EnterpriseService();
+  final _paymentService = PaymentService();
+  
+  // Variables pour la sélection de RDV
+  String? _selectedRdvJour; // 'lundi', 'mardi', etc.
+  Map<String, dynamic>? _selectedRdvCreneau; // {debut: "08:00", fin: "12:00"}
+  String? _selectedLocationType; // 'bureau', 'domicile', 'les_deux'
 
   @override
   void initState() {
@@ -39,13 +52,59 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
     _tabController.addListener(() {
       setState(() {});
     });
-    _fullEnterpriseData = Map<String, dynamic>.from(widget.enterpriseData);
-    _normalizeAllFields();
+    // Initialiser avec les données minimales du widget (seulement pour l'ID)
+    // Les données complètes seront récupérées depuis l'API
+    _fullEnterpriseData = {
+      'id': widget.enterpriseData['id'],
+      'nom': widget.enterpriseData['nom'] ?? 'Entreprise',
+    };
+    // Réinitialiser tous les états de chargement
+    _isLoadingDetail = true;
+    _isLoadingStats = true;
+    _isLoadingEmployers = true;
+    _isLoadingServices = true;
+    // Récupérer les données fraîches depuis l'API
     _fetchEnterpriseDetail();
+  }
+  
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Rafraîchir les données quand on revient sur la page
+    final route = ModalRoute.of(context);
+    if (route != null && route.isCurrent) {
+      _refreshData();
+    }
+  }
+  
+  /// Rafraîchit toutes les données depuis l'API
+  Future<void> _refreshData() async {
+    final rawId = _fullEnterpriseData['id'];
+    final int? enterpriseId;
+    if (rawId is int) {
+      enterpriseId = rawId;
+    } else if (rawId is String) {
+      enterpriseId = int.tryParse(rawId);
+    } else {
+      enterpriseId = null;
+    }
+    
+    if (enterpriseId == null) return;
+    
+    // Réinitialiser les états de chargement
+    setState(() {
+      _isLoadingDetail = true;
+      _isLoadingStats = true;
+      _isLoadingEmployers = true;
+      _isLoadingServices = true;
+    });
+    
+    // Récupérer toutes les données fraîches
+    await _fetchEnterpriseDetail();
   }
 
   Future<void> _fetchEnterpriseDetail() async {
-    final rawId = _fullEnterpriseData['id'];
+    final rawId = _fullEnterpriseData['id'] ?? widget.enterpriseData['id'];
     final int? enterpriseId;
     if (rawId is int) {
       enterpriseId = rawId;
@@ -65,38 +124,91 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
       return;
     }
 
-    _fetchEnterpriseStats(enterpriseId);
-    _fetchEnterpriseEmployees(enterpriseId);
-    _fetchEnterpriseServices(enterpriseId);
-
+    debugPrint('[EnterpriseDetailsPage] ===== Récupération des données depuis l\'API pour l\'entreprise $enterpriseId =====');
+    
+    // Récupérer l'entreprise avec ses services en un seul appel
     try {
-      final response = await _enterpriseService.fetchEnterpriseDetail(enterpriseId);
+      final data = await _enterpriseService.fetchEnterpriseWithServices(enterpriseId);
+      
       if (!mounted) return;
+      
+      // Extraire l'entreprise et les services
+      final entreprise = data['entreprise'] as Map<String, dynamic>? ?? {};
+      final services = data['services'] as List<dynamic>? ?? [];
+      
+      debugPrint('[EnterpriseDetailsPage] Entreprise récupérée: ${entreprise['nom']}');
+      debugPrint('[EnterpriseDetailsPage] ${services.length} services récupérés');
+      
+      // Convertir les services en List<Map<String, dynamic>>
+      final servicesList = services
+          .whereType<dynamic>()
+          .map<Map<String, dynamic>>((item) => item is Map<String, dynamic>
+              ? item
+              : Map<String, dynamic>.from((item as Map).cast()))
+          .toList();
+      
+      // Log pour vérifier si les documents sont présents
+      for (var service in servicesList.take(3)) {
+        final serviceId = service['id'];
+        final documents = service['documents'];
+        debugPrint('[EnterpriseDetailsPage] Service $serviceId - Documents présents: ${documents != null}');
+        if (documents != null && documents is List) {
+          debugPrint('[EnterpriseDetailsPage] Service $serviceId - Nombre de documents: ${documents.length}');
+          if (documents.isNotEmpty) {
+            final firstDoc = documents.first;
+            debugPrint('[EnterpriseDetailsPage] Service $serviceId - Premier document: $firstDoc');
+          }
+        }
+      }
+      
       setState(() {
-        _fullEnterpriseData = {
-          ..._fullEnterpriseData,
-          ...response,
-        };
+        // Mettre à jour les données de l'entreprise
+        _fullEnterpriseData = Map<String, dynamic>.from(entreprise);
         _normalizeAllFields();
+        
+        // Mettre à jour les services
+        _enterpriseServices = servicesList;
+        
+        // Marquer comme chargé
         _isLoadingDetail = false;
+        _isLoadingServices = false;
       });
-    } catch (_) {
+      
+      debugPrint('[EnterpriseDetailsPage] Services mis à jour dans l\'état: ${servicesList.length} services');
+      
+      // Récupérer les autres données en parallèle (stats et employés)
+      await Future.wait([
+        _fetchEnterpriseStats(enterpriseId),
+        _fetchEnterpriseEmployees(enterpriseId),
+      ]);
+      
+      debugPrint('[EnterpriseDetailsPage] ===== Toutes les données récupérées avec succès =====');
+    } catch (e) {
+      debugPrint('[EnterpriseDetailsPage] Erreur lors de la récupération: $e');
       if (!mounted) return;
       setState(() {
         _isLoadingDetail = false;
+        _isLoadingServices = false;
+        _isLoadingStats = false;
+        _isLoadingEmployers = false;
       });
     }
   }
+  
 
   Future<void> _fetchEnterpriseStats(int enterpriseId) async {
     try {
+      debugPrint('[EnterpriseDetailsPage] Appel API fetchEnterpriseDashboard pour l\'entreprise $enterpriseId');
       final response = await _enterpriseService.fetchEnterpriseDashboard(enterpriseId);
       if (!mounted) return;
       setState(() {
+        // Remplacer complètement les données, ne pas fusionner
         _dashboardData = response;
         _isLoadingStats = false;
       });
-    } catch (_) {
+      debugPrint('[EnterpriseDetailsPage] Statistiques récupérées avec succès');
+    } catch (e) {
+      debugPrint('[EnterpriseDetailsPage] Erreur lors de la récupération des statistiques: $e');
       if (!mounted) return;
       setState(() {
         _dashboardData = null;
@@ -107,13 +219,17 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
 
   Future<void> _fetchEnterpriseEmployees(int enterpriseId) async {
     try {
+      debugPrint('[EnterpriseDetailsPage] Appel API fetchEnterpriseEmployees pour l\'entreprise $enterpriseId');
       final employees = await _enterpriseService.fetchEnterpriseEmployees(enterpriseId);
       if (!mounted) return;
       setState(() {
+        // Remplacer complètement les données, ne pas fusionner
         _enterpriseEmployees = employees;
         _isLoadingEmployers = false;
       });
-    } catch (_) {
+      debugPrint('[EnterpriseDetailsPage] ${employees.length} employés récupérés avec succès');
+    } catch (e) {
+      debugPrint('[EnterpriseDetailsPage] Erreur lors de la récupération des employés: $e');
       if (!mounted) return;
       setState(() {
         _enterpriseEmployees = const [];
@@ -122,22 +238,6 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
     }
   }
 
-  Future<void> _fetchEnterpriseServices(int enterpriseId) async {
-    try {
-      final services = await _enterpriseService.fetchEnterpriseServices(enterpriseId);
-      if (!mounted) return;
-      setState(() {
-        _enterpriseServices = services;
-        _isLoadingServices = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _enterpriseServices = const [];
-        _isLoadingServices = false;
-      });
-    }
-  }
 
   void _normalizeAllFields() {
     _normalizeListField('services', _getDefaultServices);
@@ -282,9 +382,11 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
   int get _reviewCount => (_fullEnterpriseData['notes'] as List<dynamic>? ?? []).length;
   
   List<Map<String, dynamic>> get _services {
-    if (!_isLoadingServices && _enterpriseServices.isNotEmpty) {
+    // Toujours utiliser _enterpriseServices si disponible (même pendant le chargement)
+    if (_enterpriseServices.isNotEmpty) {
       return _enterpriseServices;
     }
+    // Fallback sur _fullEnterpriseData seulement si _enterpriseServices est vide
     final value = _fullEnterpriseData['services'];
     if (value is List) {
       return value
@@ -354,7 +456,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
       expandedHeight: 300.0,
       floating: false,
       pinned: true,
-      backgroundColor: AppColors.primary,
+      backgroundColor: AppColors.veryfyBlue,
       leading: Container(
         margin: const EdgeInsets.all(8),
         decoration: BoxDecoration(
@@ -366,40 +468,41 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
           onPressed: () => Navigator.pop(context),
         ),
       ),
-      actions: [
-        Container(
-          margin: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.9),
-            shape: BoxShape.circle,
-          ),
-          child: IconButton(
-            icon: const Icon(Icons.more_vert, color: AppColors.textPrimary, size: 20),
-            onPressed: () {
-              // TODO: Implémenter le menu
-            },
-          ),
-        ),
-      ],
       flexibleSpace: FlexibleSpaceBar(
         title: const SizedBox.shrink(),
         background: Stack(
           fit: StackFit.expand,
           children: [
-            // Image de fond
-            Image.network(
-              _logoUrl ?? widget.enterpriseData['image'] as String? ?? 'https://placehold.co/400x300/FF5722/FFFFFF.png?text=${Uri.encodeComponent(_enterpriseName)}',
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) {
-                return Container(
-                  color: AppColors.primary,
-                  child: const Center(
-                    child: Icon(
-                      Icons.business,
-                      color: Colors.white,
-                      size: 80,
-                    ),
-                  ),
+            // Image de fond (logo de l'entreprise si disponible)
+            Builder(
+              builder: (context) {
+                String? imageUrl;
+                if (_logoUrl != null && _logoUrl!.isNotEmpty) {
+                  // Construire l'URL complète du logo
+                  imageUrl = _logoUrl!.startsWith('http') 
+                      ? _logoUrl 
+                      : '${AppConfig.baseUrlImage}${_logoUrl}';
+                } else {
+                  // Fallback sur l'image de l'enterpriseData ou placeholder
+                  imageUrl = widget.enterpriseData['image'] as String? ?? 
+                      'https://placehold.co/400x300/FF5722/FFFFFF.png?text=${Uri.encodeComponent(_enterpriseName)}';
+                }
+                
+                return Image.network(
+                  imageUrl!,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) {
+                    return Container(
+                      color: AppColors.veryfyBlue,
+                      child: const Center(
+                        child: Icon(
+                          Icons.business,
+                          color: Colors.white,
+                          size: 80,
+                        ),
+                      ),
+                    );
+                  },
                 );
               },
             ),
@@ -428,7 +531,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.primary,
+                    color: AppColors.veryfyBlue,
                     borderRadius: BorderRadius.circular(AppDimensions.radiusS),
                   ),
                   child: Row(
@@ -494,8 +597,8 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
         children: [
           TabBar(
             controller: _tabController,
-            indicatorColor: AppColors.primary,
-            labelColor: AppColors.primary,
+            indicatorColor: AppColors.veryfyBlue,
+            labelColor: AppColors.veryfyBlue,
             unselectedLabelColor: AppColors.textSecondary,
             labelStyle: AppTextStyles.bodyMedium.copyWith(
               fontWeight: FontWeight.w500,
@@ -542,115 +645,129 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
   }
 
   Widget _buildAboutTab() {
-    return Padding(
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(AppDimensions.screenPadding),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Section À propos
-          _buildSectionTitle('À propos'),
-          const SizedBox(height: AppDimensions.spacingM),
-          
-          Container(
-            padding: const EdgeInsets.all(AppDimensions.spacingM),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.1),
-                  blurRadius: 4,
-                  offset: const Offset(0, 2),
+          // Titre et localisation
+          Text(
+            _enterpriseName,
+            style: AppTextStyles.titleLarge.copyWith(
+              fontWeight: FontWeight.bold,
+              color: AppColors.veryfyBlueDeep,
+            ),
+          ),
+          const SizedBox(height: AppDimensions.spacingS),
+          if (_zonesGeographiques.isNotEmpty)
+            Row(
+              children: [
+                Icon(Icons.location_on_outlined, size: 16, color: AppColors.textSecondary),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    _zonesGeographiques.join(', '),
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
                 ),
               ],
             ),
-            child: Text(
-              _description ?? 'Aucune description disponible.',
-              style: AppTextStyles.bodyMedium,
-            ),
-          ),
-          
-          if (_secteurActivite != null) ...[
-            const SizedBox(height: AppDimensions.spacingM),
-            Container(
-              padding: const EdgeInsets.all(AppDimensions.spacingM),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.1),
-                    blurRadius: 4,
-                    offset: const Offset(0, 2),
+          // Rating
+          if (_reviewCount > 0) ...[
+            const SizedBox(height: AppDimensions.spacingS),
+            Row(
+              children: [
+                const Icon(Icons.star, color: Colors.amber, size: 16),
+                const SizedBox(width: 4),
+                Text(
+                  '${_rating.toStringAsFixed(1)} (${_reviewCount} avis)',
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    fontWeight: FontWeight.w500,
                   ),
-                ],
-              ),
-              child: Row(
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: AppDimensions.spacingL),
+          const Divider(),
+          const SizedBox(height: AppDimensions.spacingL),
+          // Description
+          Text(
+            _description ?? 'Aucune description disponible.',
+            style: AppTextStyles.bodyMedium.copyWith(
+              height: 1.6,
+              color: AppColors.textPrimary,
+            ),
+            maxLines: 5,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: AppDimensions.spacingM),
+          // Informations complémentaires
+          if (_secteurActivite != null) ...[
+            Row(
+              children: [
+                Icon(Icons.work_outline, size: 18, color: AppColors.textSecondary),
+                const SizedBox(width: AppDimensions.spacingS),
+                Text(
+                  _secteurActivite!,
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppDimensions.spacingM),
+          ],
+          if (_telephone != null || _email != null) ...[
+            if (_telephone != null) ...[
+              Row(
                 children: [
-                  Icon(Icons.work, color: AppColors.primary, size: 20),
+                  Icon(Icons.phone_outlined, size: 18, color: AppColors.textSecondary),
                   const SizedBox(width: AppDimensions.spacingS),
                   Text(
-                    'Secteur: $_secteurActivite',
+                    _telephone!,
                     style: AppTextStyles.bodyMedium.copyWith(
-                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSecondary,
                     ),
                   ),
                 ],
               ),
-            ),
-          ],
-          
-          if (_zonesGeographiques.isNotEmpty) ...[
-            const SizedBox(height: AppDimensions.spacingM),
-            Container(
-              padding: const EdgeInsets.all(AppDimensions.spacingM),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.1),
-                    blurRadius: 4,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              const SizedBox(height: AppDimensions.spacingM),
+            ],
+            if (_email != null) ...[
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      Icon(Icons.location_on, color: AppColors.primary, size: 20),
-                      const SizedBox(width: AppDimensions.spacingS),
-                      Text(
-                        'Zones d\'intervention',
-                        style: AppTextStyles.bodyMedium.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
+                  Icon(Icons.email_outlined, size: 18, color: AppColors.textSecondary),
+                  const SizedBox(width: AppDimensions.spacingS),
+                  Expanded(
+                    child: Text(
+                      _email!,
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        color: AppColors.textSecondary,
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: AppDimensions.spacingS),
-                  Wrap(
-                    spacing: AppDimensions.spacingS,
-                    children: _zonesGeographiques.map((zone) => Chip(
-                      label: Text(zone),
-                      backgroundColor: AppColors.primary.withOpacity(0.1),
-                      labelStyle: AppTextStyles.bodySmall.copyWith(
-                        color: AppColors.primary,
-                      ),
-                    )).toList(),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ],
               ),
-            ),
+              const SizedBox(height: AppDimensions.spacingM),
+            ],
           ],
-          
+          const SizedBox(height: AppDimensions.spacingXL),
+          const Divider(),
           const SizedBox(height: AppDimensions.spacingXL),
           
           // Section Statistiques
-          _buildSectionTitle('Nos Statistiques'),
-          const SizedBox(height: AppDimensions.spacingM),
+          Text(
+            'Statistiques',
+            style: AppTextStyles.titleMedium.copyWith(
+              fontWeight: FontWeight.bold,
+              color: AppColors.veryfyBlueDeep,
+            ),
+          ),
+          const SizedBox(height: AppDimensions.spacingL),
 
           Row(
             children: [
@@ -699,10 +816,18 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
           ),
 
           const SizedBox(height: AppDimensions.spacingXL),
+          const Divider(),
+          const SizedBox(height: AppDimensions.spacingXL),
           
           // Section Équipe
-          _buildSectionTitle('Notre Équipe'),
-          const SizedBox(height: AppDimensions.spacingM),
+          Text(
+            'Notre Équipe',
+            style: AppTextStyles.titleMedium.copyWith(
+              fontWeight: FontWeight.bold,
+              color: AppColors.veryfyBlueDeep,
+            ),
+          ),
+          const SizedBox(height: AppDimensions.spacingL),
           
           Container(
             padding: const EdgeInsets.all(AppDimensions.spacingM),
@@ -775,74 +900,64 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
   Widget _buildServicesTab() {
     final services = _services.where((s) => s['actif'] != false).toList();
 
-    return Stack(
-      children: [
-        SingleChildScrollView(
-          padding: EdgeInsets.only(
-            left: AppDimensions.screenPadding,
-            right: AppDimensions.screenPadding,
-            top: AppDimensions.screenPadding,
-            bottom: 100 + MediaQuery.of(context).padding.bottom,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildSectionTitle('Nos Services'),
-              const SizedBox(height: AppDimensions.spacingM),
-              if (_isLoadingServices)
-                const SizedBox(
-                  height: 200,
-                  child: Center(child: CircularProgressIndicator()),
-                )
-              else if (services.isEmpty)
-                SizedBox(
-                  height: 200,
-                  child: Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppDimensions.spacingXL),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.work_outline,
-                            size: 64,
-                            color: AppColors.textSecondary,
-                          ),
-                          const SizedBox(height: AppDimensions.spacingM),
-                          Text(
-                            'Aucun service disponible',
-                            style: AppTextStyles.titleMedium.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ],
+    return SingleChildScrollView(
+      padding: EdgeInsets.only(
+        left: AppDimensions.screenPadding,
+        right: AppDimensions.screenPadding,
+        top: AppDimensions.spacingL,
+        bottom: AppDimensions.spacingXL + MediaQuery.of(context).padding.bottom,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildSectionTitle('Nos Services'),
+          const SizedBox(height: AppDimensions.spacingL),
+          if (_isLoadingServices)
+            const SizedBox(
+              height: 200,
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (services.isEmpty)
+            SizedBox(
+              height: 200,
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppDimensions.spacingXL),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.work_outline,
+                        size: 64,
+                        color: AppColors.textSecondary,
                       ),
-                    ),
+                      const SizedBox(height: AppDimensions.spacingM),
+                      Text(
+                        'Aucun service disponible',
+                        style: AppTextStyles.titleMedium.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
                   ),
-                )
-              else
-                ...services.map((service) => Padding(
-                      padding: const EdgeInsets.only(bottom: AppDimensions.spacingM),
-                      child: _buildServiceCard(
-                        service,
-                        service['nom']?.toString() ?? 'Service',
-                        service['description']?.toString() ?? '',
-                        _formatServicePrice(service),
-                        _getServiceIcon(service['categorie']?.toString()),
-                        _getServiceColor(service['categorie']?.toString()),
-                      ),
-                    )),
-              const SizedBox(height: AppDimensions.spacingL),
-            ],
-          ),
-        ),
-        Positioned(
-          bottom: 0,
-          left: 0,
-          right: 0,
-          child: _buildBookingButton(),
-        ),
-      ],
+                ),
+              ),
+            )
+          else
+            ...services.map((service) => Padding(
+                  padding: const EdgeInsets.only(bottom: AppDimensions.spacingL),
+                  child: _buildServiceCard(
+                    service,
+                    service['nom']?.toString() ?? 'Service',
+                    service['description']?.toString() ?? '',
+                    _formatServicePrice(service),
+                    _getServiceIcon(service['type_service']?.toString()),
+                    _getServiceColor(service['type_service']?.toString()),
+                  ),
+                )),
+          const SizedBox(height: AppDimensions.spacingL),
+        ],
+      ),
     );
   }
 
@@ -902,7 +1017,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
             width: 40,
             height: 40,
             decoration: const BoxDecoration(
-              color: AppColors.primary,
+              color: AppColors.veryfyBlue,
               shape: BoxShape.circle,
             ),
             child: IconButton(
@@ -923,68 +1038,129 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
     );
   }
 
-  Widget _buildBookingButton() {
-    return SafeArea(
-      top: false,
-      child: Container(
-        width: double.infinity,
-        margin: EdgeInsets.only(
-          left: AppDimensions.screenPadding,
-          right: AppDimensions.screenPadding,
-          top: AppDimensions.spacingM,
-          bottom: AppDimensions.screenPadding,
-        ),
-        child: ElevatedButton(
-          onPressed: _selectedService != null ? () => _showReservationModal() : null,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: _selectedService != null ? AppColors.primary : AppColors.textSecondary,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: AppDimensions.spacingM),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-            ),
-            disabledBackgroundColor: AppColors.border,
-            disabledForegroundColor: AppColors.textSecondary,
-          ),
-          child: Text(
-            _selectedService != null ? 'Réserver maintenant' : 'Sélectionnez un service',
-            style: AppTextStyles.bodyLarge,
-          ),
-        ),
-      ),
-    );
-  }
   
-  void _showReservationModal() {
-    if (_selectedService == null) return;
+  void _showReservationModal(Map<String, dynamic> service) {
+    final typeService = service['type_service']?.toString() ?? '';
+    final champs = _parseChampsPersonnalises(service);
+    final rdvPayant = typeService == 'prise_rdv' && (champs['rdv_payant'] as bool? ?? false);
+    
+    // Réinitialiser les sélections pour les RDV payants
+    if (rdvPayant) {
+      _selectedRdvJour = null;
+      _selectedRdvCreneau = null;
+      _selectedLocationType = null;
+    }
+    
+    setState(() {
+      _selectedService = service;
+    });
     
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => _buildReservationModal(),
+      builder: (context) => StatefulBuilder(
+        builder: (BuildContext context, StateSetter setModalState) {
+          // Utiliser setModalState pour mettre à jour la modal
+          return _buildReservationModal(setModalState);
+        },
+      ),
     );
   }
   
-  Widget _buildReservationModal() {
+  String _getReservationModalTitle(String? typeService) {
+    switch (typeService?.toLowerCase()) {
+      case 'vente_produit':
+        return 'Récapitulatif d\'achat';
+      case 'prise_rdv':
+        return 'Récapitulatif de réservation';
+      case 'prestation_service':
+        return 'Récapitulatif de commande';
+      default:
+        return 'Récapitulatif de réservation';
+    }
+  }
+
+  String _getReservationConfirmButtonText(String? typeService) {
+    switch (typeService?.toLowerCase()) {
+      case 'vente_produit':
+        return 'Payer maintenant';
+      case 'prise_rdv':
+        return 'Réserver maintenant';
+      case 'prestation_service':
+        return 'Commander maintenant';
+      default:
+        return 'Confirmer la réservation';
+    }
+  }
+
+  Widget _buildReservationModal(StateSetter setModalState) {
+    if (_selectedService == null) {
+      return const SizedBox.shrink();
+    }
+    
     final service = _selectedService!;
-    final prixMin = _parseToNum(service['prix_minimum']);
-    final prixMax = _parseToNum(service['prix_maximum']);
-    final unite = service['unite_prix'] as String?;
+    final typeService = service['type_service']?.toString() ?? '';
+    
+    // Sécuriser le parsing pour éviter les blocages
+    Map<String, dynamic> champs;
+    try {
+      champs = _parseChampsPersonnalises(service);
+    } catch (e) {
+      debugPrint('[EnterpriseDetailsPage] Erreur lors du parsing de champs_personnalises: $e');
+      champs = {};
+    }
     final nomService = service['nom']?.toString() ?? 'Service';
     final description = service['description']?.toString() ?? '';
     
-    String prixText;
-    if (prixMin != null && prixMax != null) {
-      if (prixMin == prixMax) {
-        prixText = '${prixMin.toStringAsFixed(0)} FCFA${unite != null ? ' / $unite' : ''}';
-      } else {
-        prixText = '${prixMin.toStringAsFixed(0)} - ${prixMax.toStringAsFixed(0)} FCFA${unite != null ? ' / $unite' : ''}';
-      }
-    } else if (prixMin != null) {
-      prixText = 'À partir de ${prixMin.toStringAsFixed(0)} FCFA${unite != null ? ' / $unite' : ''}';
-    } else {
-      prixText = 'Prix sur demande';
+    // Calculer le montant total selon le type de service
+    num? montantTotal;
+    String prixLabel = 'Montant';
+    String prixText = '';
+    num? fraisLivraison; // Pour afficher les frais de livraison séparément
+    
+    switch (typeService) {
+      case 'vente_produit':
+        final prixUnitaire = _parseToNum(champs['prix_unitaire']);
+        // Par défaut, on prend une quantité de 1
+        final quantite = 1;
+        if (prixUnitaire != null) {
+          num total = prixUnitaire * quantite;
+          // Ajouter frais de livraison si applicable
+          final livraison = champs['livraison'] as Map<String, dynamic>?;
+          if (livraison != null && livraison['disponible'] == true) {
+            fraisLivraison = _parseToNum(livraison['frais_livraison']);
+            if (fraisLivraison != null && fraisLivraison > 0) {
+              total += fraisLivraison;
+            }
+          }
+          montantTotal = total;
+          prixText = '${prixUnitaire.toStringAsFixed(0)} FCFA';
+          prixLabel = 'Prix unitaire';
+        }
+        break;
+      case 'prise_rdv':
+        final rdvPayant = champs['rdv_payant'] as bool? ?? false;
+        if (rdvPayant) {
+          final prixRdv = _parseToNum(champs['prix_rdv']);
+          if (prixRdv != null) {
+            montantTotal = prixRdv;
+            prixText = '${prixRdv.toStringAsFixed(0)} FCFA';
+            prixLabel = 'Prix du rendez-vous';
+          }
+        } else {
+          prixText = 'Gratuit';
+          montantTotal = 0;
+        }
+        break;
+      case 'prestation_service':
+        final prix = _parseToNum(champs['prix']);
+        if (prix != null) {
+          montantTotal = prix;
+          prixText = '${prix.toStringAsFixed(0)} FCFA';
+          prixLabel = 'Prix';
+        }
+        break;
     }
     
     return Container(
@@ -1001,65 +1177,31 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
         top: AppDimensions.screenPadding,
         bottom: MediaQuery.of(context).padding.bottom + AppDimensions.screenPadding,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Barre de glissement
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              margin: const EdgeInsets.only(bottom: AppDimensions.spacingM),
-              decoration: BoxDecoration(
-                color: AppColors.border,
-                borderRadius: BorderRadius.circular(2),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Barre de glissement
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: AppDimensions.spacingM),
+                decoration: BoxDecoration(
+                  color: AppColors.border,
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
             ),
-          ),
           // Titre
           Text(
-            'Récapitulatif de réservation',
+            _getReservationModalTitle(typeService),
             style: AppTextStyles.titleLarge.copyWith(
               fontWeight: FontWeight.bold,
             ),
           ),
           const SizedBox(height: AppDimensions.spacingL),
-          // Informations de l'entreprise
-          Container(
-            padding: const EdgeInsets.all(AppDimensions.spacingM),
-            decoration: BoxDecoration(
-              color: AppColors.background,
-              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.business, color: AppColors.primary, size: 24),
-                const SizedBox(width: AppDimensions.spacingM),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _enterpriseName,
-                        style: AppTextStyles.bodyMedium.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      if (_telephone != null || _email != null)
-                        Text(
-                          _telephone ?? _email ?? '',
-                          style: AppTextStyles.bodySmall.copyWith(
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppDimensions.spacingM),
           // Informations du service
           Container(
             padding: const EdgeInsets.all(AppDimensions.spacingM),
@@ -1073,8 +1215,8 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
                 Row(
                   children: [
                     Icon(
-                      _getServiceIcon(service['categorie']?.toString()),
-                      color: _getServiceColor(service['categorie']?.toString()),
+                      _getServiceIcon(typeService),
+                      color: _getServiceColor(typeService),
                       size: 24,
                     ),
                     const SizedBox(width: AppDimensions.spacingM),
@@ -1100,27 +1242,85 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
                 const SizedBox(height: AppDimensions.spacingM),
                 const Divider(),
                 const SizedBox(height: AppDimensions.spacingM),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Prix par unité',
-                      style: AppTextStyles.bodyMedium.copyWith(
-                        fontWeight: FontWeight.w600,
+                // Afficher les détails selon le type de service
+                ..._buildReservationServiceDetails(typeService, champs),
+                // Afficher le prix unitaire/base
+                if (prixText.isNotEmpty) ...[
+                  const SizedBox(height: AppDimensions.spacingM),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        prixLabel,
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
-                    Text(
-                      prixText,
-                      style: AppTextStyles.bodyMedium.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.primary,
+                      Text(
+                        prixText,
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.veryfyBlue,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+                ],
+                // Afficher les frais de livraison pour vente_produit si applicable
+                if (typeService == 'vente_produit' && fraisLivraison != null && fraisLivraison > 0) ...[
+                  const SizedBox(height: AppDimensions.spacingS),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Frais de livraison',
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        '${fraisLivraison.toStringAsFixed(0)} FCFA',
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.veryfyBlue,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                // Afficher le montant total (pour tous les types sauf RDV gratuit)
+                if (montantTotal != null && montantTotal > 0) ...[
+                  const SizedBox(height: AppDimensions.spacingS),
+                  const Divider(),
+                  const SizedBox(height: AppDimensions.spacingS),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Montant total',
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        '${montantTotal.toStringAsFixed(0)} FCFA',
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.veryfyBlue,
+                          fontSize: 16,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
+          const SizedBox(height: AppDimensions.spacingL),
+          // Contenu spécifique selon le type de service
+          if (typeService == 'prise_rdv') ...[
+            _buildRdvContent(champs, montantTotal, setModalState),
+          ],
           const SizedBox(height: AppDimensions.spacingL),
           // Boutons d'action
           Row(
@@ -1148,28 +1348,1030 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
                 flex: 2,
                 child: ElevatedButton(
                   onPressed: () {
-                    Navigator.pop(context);
-                    // TODO: Traiter la réservation
+                    // Pour RDV non payants, afficher les infos de contact
+                    if (typeService == 'prise_rdv' && montantTotal == 0) {
+                      Navigator.pop(context);
+                      _showContactInfo();
+                    } else {
+                      // Vérifier que les champs requis sont remplis pour RDV payants
+                      if (typeService == 'prise_rdv' && montantTotal != null && montantTotal > 0) {
+                        if (_selectedRdvJour == null || _selectedLocationType == null) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Veuillez sélectionner un jour'),
+                              backgroundColor: AppColors.error,
+                            ),
+                          );
+                          return;
+                        }
+                        // Vérifier qu'un créneau a été sélectionné automatiquement
+                        if (_selectedRdvCreneau == null) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Aucun créneau disponible pour ce jour'),
+                              backgroundColor: AppColors.error,
+                            ),
+                          );
+                          return;
+                        }
+                      }
+                      _handlePaymentConfirmation(
+                        typeService,
+                        champs,
+                        montantTotal,
+                        service,
+                      );
+                    }
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
+                    backgroundColor: AppColors.veryfyBlue,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: AppDimensions.spacingM),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(AppDimensions.radiusM),
                     ),
                   ),
-                  child: const Text(
-                    'Confirmer la réservation',
+                  child: Text(
+                    typeService == 'prise_rdv' && montantTotal == 0
+                        ? 'Contacter l\'entreprise'
+                        : _getReservationConfirmButtonText(typeService),
                     style: AppTextStyles.bodyMedium,
                   ),
                 ),
               ),
             ],
           ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _buildReservationServiceDetails(String typeService, Map<String, dynamic> champs) {
+    switch (typeService) {
+      case 'vente_produit':
+        final stock = _parseToNum(champs['quantite_disponible'] ?? champs['stock_actuel']);
+        final livraison = champs['livraison'] as Map<String, dynamic>?;
+        return [
+          if (stock != null) ...[
+            Row(
+              children: [
+                Icon(Icons.inventory_2, size: 16, color: AppColors.textSecondary),
+                const SizedBox(width: 4),
+                Text(
+                  'Stock disponible: ${stock.toStringAsFixed(0)}',
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppDimensions.spacingS),
+          ],
+          if (livraison != null && livraison['disponible'] == true) ...[
+            Row(
+              children: [
+                Icon(Icons.local_shipping, size: 16, color: AppColors.textSecondary),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    'Livraison disponible',
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ];
+      case 'prise_rdv':
+        final duree = _parseToNum(champs['duree_rdv_minutes']);
+        final location = champs['location'] as Map<String, dynamic>?;
+        return [
+          if (duree != null) ...[
+            Row(
+              children: [
+                Icon(Icons.access_time, size: 16, color: AppColors.textSecondary),
+                const SizedBox(width: 4),
+                Text(
+                  'Durée: ${duree.toStringAsFixed(0)} minutes',
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppDimensions.spacingS),
+          ],
+          if (location != null) ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.location_on, size: 16, color: AppColors.textSecondary),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    location['type'] == 'domicile' 
+                        ? 'À domicile'
+                        : location['type'] == 'bureau'
+                            ? 'Au bureau'
+                            : 'Domicile ou bureau',
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ];
+      case 'prestation_service':
+        final unitePrix = champs['unite_prix']?.toString();
+        if (unitePrix != null && unitePrix != 'forfait') {
+          return [
+            Row(
+              children: [
+                Icon(Icons.info_outline, size: 16, color: AppColors.textSecondary),
+                const SizedBox(width: 4),
+                Text(
+                  'Unité: $unitePrix',
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ];
+        }
+        return [];
+      default:
+        return [];
+    }
+  }
+
+  Widget _buildRdvContent(Map<String, dynamic> champs, num? montantTotal, StateSetter setModalState) {
+    final rdvPayant = montantTotal != null && montantTotal > 0;
+    
+    if (!rdvPayant) {
+      // RDV non payant : afficher les informations de contact
+      return Container(
+        padding: const EdgeInsets.all(AppDimensions.spacingM),
+        decoration: BoxDecoration(
+          color: AppColors.background,
+          borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.info_outline, color: AppColors.veryfyBlue, size: 20),
+                const SizedBox(width: AppDimensions.spacingS),
+                Text(
+                  'Rendez-vous gratuit',
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.veryfyBlue,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppDimensions.spacingM),
+            Text(
+              'Pour prendre rendez-vous, veuillez contacter directement l\'entreprise :',
+              style: AppTextStyles.bodySmall.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: AppDimensions.spacingM),
+            if (_telephone != null) ...[
+              Row(
+                children: [
+                  Icon(Icons.phone, size: 18, color: AppColors.textSecondary),
+                  const SizedBox(width: AppDimensions.spacingS),
+                  Expanded(
+                    child: Text(
+                      _telephone!,
+                      style: AppTextStyles.bodyMedium,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppDimensions.spacingS),
+            ],
+            if (_email != null) ...[
+              Row(
+                children: [
+                  Icon(Icons.email, size: 18, color: AppColors.textSecondary),
+                  const SizedBox(width: AppDimensions.spacingS),
+                  Expanded(
+                    child: Text(
+                      _email!,
+                      style: AppTextStyles.bodyMedium,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+    
+    // RDV payant : formulaire de sélection avec jours et créneaux fixes
+    // Sécuriser le parsing pour éviter les blocages
+    Map<String, dynamic>? location;
+    try {
+      location = _parseMapOrJson(champs['location']);
+    } catch (e) {
+      debugPrint('[EnterpriseDetailsPage] Erreur lors du parsing de location: $e');
+      location = null;
+    }
+    
+    final locationType = location?['type']?.toString() ?? 'bureau';
+    
+    // Initialiser le type de location si non défini
+    if (_selectedLocationType == null) {
+      _selectedLocationType = locationType;
+    }
+    
+    // Récupérer les jours d'ouverture (tous les jours, même fermés)
+    List<Map<String, dynamic>> joursOuverture = [];
+    try {
+      final jours = champs['jours_ouverture'];
+      if (jours is List) {
+        joursOuverture = jours
+            .whereType<dynamic>()
+            .map<Map<String, dynamic>>((item) {
+              if (item is Map<String, dynamic>) return item;
+              if (item is Map) return Map<String, dynamic>.from(item.cast<dynamic, dynamic>());
+              return <String, dynamic>{};
+            })
+            .where((item) => item['jour'] != null)
+            .toList();
+      }
+    } catch (e) {
+      debugPrint('[EnterpriseDetailsPage] Erreur lors du parsing de jours_ouverture: $e');
+    }
+    
+    if (joursOuverture.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.all(AppDimensions.spacingM),
+        decoration: BoxDecoration(
+          color: AppColors.background,
+          borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Text(
+          'Aucun créneau disponible',
+          style: AppTextStyles.bodyMedium.copyWith(
+            color: AppColors.textSecondary,
+          ),
+        ),
+      );
+    }
+    
+    return Container(
+      padding: const EdgeInsets.all(AppDimensions.spacingM),
+      decoration: BoxDecoration(
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Sélectionnez votre rendez-vous',
+            style: AppTextStyles.bodyMedium.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: AppDimensions.spacingL),
+          
+          // Sélection du jour
+          _buildJourSelector(joursOuverture, setModalState),
+          const SizedBox(height: AppDimensions.spacingM),
+          
+          // Sélection du type de location
+          _buildLocationTypeSelector(location),
         ],
       ),
     );
+  }
+  
+  Widget _buildJourSelector(List<Map<String, dynamic>> joursOuverture, StateSetter setModalState) {
+    // Mapper les noms de jours en français
+    final joursMap = {
+      'lundi': 'Lundi',
+      'mardi': 'Mardi',
+      'mercredi': 'Mercredi',
+      'jeudi': 'Jeudi',
+      'vendredi': 'Vendredi',
+      'samedi': 'Samedi',
+      'dimanche': 'Dimanche',
+    };
+    
+    // Debug pour vérifier la valeur actuelle
+    debugPrint('[EnterpriseDetailsPage] _buildJourSelector appelé avec _selectedRdvJour: $_selectedRdvJour');
+    
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Sélectionnez un jour',
+          style: AppTextStyles.bodyMedium.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: AppDimensions.spacingM),
+        ...joursOuverture.map((jourData) {
+          final jour = jourData['jour']?.toString() ?? '';
+          final jourLabel = joursMap[jour.toLowerCase()] ?? jour;
+          final ouvert = jourData['ouvert'] as bool? ?? false;
+          final horaires = jourData['horaires'] as List? ?? [];
+          
+          // Formater les horaires
+          String horairesText = '';
+          if (horaires.isNotEmpty) {
+            final horairesList = horaires
+                .whereType<dynamic>()
+                .map((h) {
+                  if (h is Map<String, dynamic>) return h;
+                  if (h is Map) return Map<String, dynamic>.from(h.cast<dynamic, dynamic>());
+                  return <String, dynamic>{};
+                })
+                .where((h) => h['debut'] != null && h['fin'] != null)
+                .map((h) => '${h['debut']} - ${h['fin']}')
+                .toList();
+            horairesText = horairesList.join(', ');
+          }
+          
+          // Comparaison stricte pour la sélection
+          final isSelected = _selectedRdvJour != null && 
+              _selectedRdvJour!.toLowerCase() == jour.toLowerCase();
+          
+          debugPrint('[EnterpriseDetailsPage] Jour: $jour, isSelected: $isSelected, _selectedRdvJour: $_selectedRdvJour');
+          
+          return GestureDetector(
+            key: ValueKey('jour_$jour'),
+            behavior: HitTestBehavior.opaque,
+            onTap: ouvert ? () {
+              debugPrint('[EnterpriseDetailsPage] === TAP SUR JOUR ===');
+              debugPrint('[EnterpriseDetailsPage] Jour tapé: $jour');
+              debugPrint('[EnterpriseDetailsPage] Ancien jour sélectionné: $_selectedRdvJour');
+              
+              // IMPORTANT: Utiliser setModalState pour mettre à jour la modal
+              setModalState(() {
+                // Mettre à jour l'état DANS le callback de setModalState
+                _selectedRdvJour = jour;
+                
+                // Sélectionner automatiquement le premier créneau du jour
+                if (horaires.isNotEmpty) {
+                  final premierCreneau = horaires.first;
+                  if (premierCreneau is Map<String, dynamic>) {
+                    _selectedRdvCreneau = premierCreneau;
+                  } else if (premierCreneau is Map) {
+                    _selectedRdvCreneau = Map<String, dynamic>.from(premierCreneau.cast<dynamic, dynamic>());
+                  } else {
+                    _selectedRdvCreneau = null;
+                  }
+                } else {
+                  _selectedRdvCreneau = null;
+                }
+              });
+              
+              debugPrint('[EnterpriseDetailsPage] Nouveau jour sélectionné: $_selectedRdvJour');
+              debugPrint('[EnterpriseDetailsPage] Créneau sélectionné: $_selectedRdvCreneau');
+              debugPrint('[EnterpriseDetailsPage] setModalState appelé avec succès');
+            } : null,
+            child: Material(
+              color: Colors.transparent,
+              child: Container(
+              margin: const EdgeInsets.only(bottom: AppDimensions.spacingS),
+              padding: const EdgeInsets.all(AppDimensions.spacingM),
+              decoration: BoxDecoration(
+                color: isSelected 
+                    ? AppColors.veryfyBlue.withOpacity(0.15)
+                    : Colors.white,
+                borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+                border: Border.all(
+                  color: isSelected 
+                      ? AppColors.veryfyBlue 
+                      : (ouvert ? AppColors.border : AppColors.textSecondary.withOpacity(0.3)),
+                  width: isSelected ? 2.5 : 1,
+                ),
+              ),
+              child: Row(
+                children: [
+                  // Indicateur de sélection - plus visible
+                  Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: isSelected 
+                            ? AppColors.veryfyBlue 
+                            : AppColors.border,
+                        width: isSelected ? 2.5 : 2,
+                      ),
+                      color: isSelected ? AppColors.veryfyBlue : Colors.transparent,
+                    ),
+                    child: isSelected
+                        ? const Icon(
+                            Icons.check,
+                            size: 16,
+                            color: Colors.white,
+                          )
+                        : null,
+                  ),
+                  const SizedBox(width: AppDimensions.spacingM),
+                  // Informations du jour
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              jourLabel,
+                              style: AppTextStyles.bodyMedium.copyWith(
+                                fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                                color: isSelected 
+                                    ? AppColors.veryfyBlue 
+                                    : (ouvert ? AppColors.textPrimary : AppColors.textSecondary),
+                                fontSize: isSelected ? 15 : 14,
+                              ),
+                            ),
+                            const SizedBox(width: AppDimensions.spacingS),
+                            // Statut ouvert/fermé
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: ouvert 
+                                    ? AppColors.success.withOpacity(0.1)
+                                    : AppColors.error.withOpacity(0.1),
+                                borderRadius: BorderRadius.circular(AppDimensions.radiusS),
+                              ),
+                              child: Text(
+                                ouvert ? 'Ouvert' : 'Fermé',
+                                style: AppTextStyles.bodySmall.copyWith(
+                                  color: ouvert ? AppColors.success : AppColors.error,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (horairesText.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.access_time,
+                                size: 14,
+                                color: AppColors.textSecondary,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                horairesText,
+                                style: AppTextStyles.bodySmall.copyWith(
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (ouvert)
+                    Icon(
+                      Icons.arrow_forward_ios,
+                      size: 16,
+                      color: AppColors.textSecondary,
+                    ),
+                ],
+              ),
+            ),
+            ),
+          );
+        }).toList(),
+      ],
+    );
+  }
+  
+  Widget _buildLocationTypeSelector(Map<String, dynamic>? location) {
+    final locationType = location?['type']?.toString() ?? 'bureau';
+    
+    // Déterminer le type de lieu à afficher
+    String lieuText;
+    if (locationType == 'les_deux') {
+      lieuText = 'Bureau ou Domicile';
+    } else if (locationType == 'domicile') {
+      lieuText = 'À domicile';
+    } else {
+      lieuText = 'Au bureau';
+    }
+    
+    // Initialiser le type sélectionné si pas encore défini
+    if (_selectedLocationType == null) {
+      if (locationType == 'les_deux') {
+        _selectedLocationType = 'bureau'; // Par défaut bureau si les deux sont possibles
+      } else {
+        _selectedLocationType = locationType;
+      }
+    }
+    
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Lieu du rendez-vous',
+          style: AppTextStyles.bodyMedium.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: AppDimensions.spacingM),
+        // Afficher le lieu comme un badge informatif
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 6,
+              ),
+              decoration: BoxDecoration(
+                color: AppColors.veryfyBlue.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(AppDimensions.radiusS),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    locationType == 'domicile' ? Icons.home : Icons.business,
+                    size: 16,
+                    color: AppColors.veryfyBlue,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    lieuText,
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: AppColors.veryfyBlue,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            // Afficher les options de sélection si les deux sont possibles
+            if (locationType == 'les_deux') ...[
+              const SizedBox(width: AppDimensions.spacingM),
+              Expanded(
+                child: Wrap(
+                  spacing: AppDimensions.spacingS,
+                  children: [
+                    InkWell(
+                      onTap: () {
+                        setState(() {
+                          _selectedLocationType = 'bureau';
+                        });
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _selectedLocationType == 'bureau' 
+                              ? AppColors.veryfyBlue 
+                              : Colors.white,
+                          borderRadius: BorderRadius.circular(AppDimensions.radiusS),
+                          border: Border.all(
+                            color: _selectedLocationType == 'bureau' 
+                                ? AppColors.veryfyBlue 
+                                : AppColors.border,
+                            width: 1,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.business,
+                              size: 14,
+                              color: _selectedLocationType == 'bureau' 
+                                  ? Colors.white 
+                                  : AppColors.textSecondary,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Bureau',
+                              style: AppTextStyles.bodySmall.copyWith(
+                                color: _selectedLocationType == 'bureau' 
+                                    ? Colors.white 
+                                    : AppColors.textPrimary,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    InkWell(
+                      onTap: () {
+                        setState(() {
+                          _selectedLocationType = 'domicile';
+                        });
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _selectedLocationType == 'domicile' 
+                              ? AppColors.veryfyBlue 
+                              : Colors.white,
+                          borderRadius: BorderRadius.circular(AppDimensions.radiusS),
+                          border: Border.all(
+                            color: _selectedLocationType == 'domicile' 
+                                ? AppColors.veryfyBlue 
+                                : AppColors.border,
+                            width: 1,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.home,
+                              size: 14,
+                              color: _selectedLocationType == 'domicile' 
+                                  ? Colors.white 
+                                  : AppColors.textSecondary,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Domicile',
+                              style: AppTextStyles.bodySmall.copyWith(
+                                color: _selectedLocationType == 'domicile' 
+                                    ? Colors.white 
+                                    : AppColors.textPrimary,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+  
+  void _showContactInfo() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          'Contacter ${_enterpriseName}',
+          style: AppTextStyles.titleMedium.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (_telephone != null) ...[
+              ListTile(
+                leading: const Icon(Icons.phone, color: AppColors.veryfyBlue),
+                title: const Text('Téléphone'),
+                subtitle: Text(_telephone!),
+                onTap: () {
+                  // TODO: Lancer l'appel téléphonique
+                  Navigator.pop(context);
+                },
+              ),
+            ],
+            if (_email != null) ...[
+              ListTile(
+                leading: const Icon(Icons.email, color: AppColors.veryfyBlue),
+                title: const Text('Email'),
+                subtitle: Text(_email!),
+                onTap: () {
+                  // TODO: Ouvrir l'application email
+                  Navigator.pop(context);
+                },
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Fermer'),
+          ),
+        ],
+      ),
+    );
+  }
+  
+  /// Calcule la prochaine date correspondant au jour de la semaine donné
+  DateTime _calculateNextDateForDay(String jour) {
+    final joursMap = {
+      'lundi': 1,
+      'mardi': 2,
+      'mercredi': 3,
+      'jeudi': 4,
+      'vendredi': 5,
+      'samedi': 6,
+      'dimanche': 7,
+    };
+    
+    final jourNum = joursMap[jour.toLowerCase()] ?? 1;
+    final now = DateTime.now();
+    final currentDayOfWeek = now.weekday; // 1 = lundi, 7 = dimanche
+    
+    int daysToAdd = (jourNum - currentDayOfWeek) % 7;
+    if (daysToAdd == 0) {
+      // Si c'est aujourd'hui, prendre la semaine prochaine
+      daysToAdd = 7;
+    }
+    
+    return now.add(Duration(days: daysToAdd));
+  }
+
+  Map<String, dynamic>? _parseMapOrJson(dynamic value) {
+    if (value == null) return null;
+    if (value is Map<String, dynamic>) return value;
+    if (value is Map) return Map<String, dynamic>.from(value.cast<dynamic, dynamic>());
+    if (value is String && value.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(value);
+        if (decoded is Map<String, dynamic>) return decoded;
+        if (decoded is Map) return Map<String, dynamic>.from(decoded.cast<dynamic, dynamic>());
+      } catch (_) {
+        // Ignore JSON parse errors
+      }
+    }
+    return null;
+  }
+
+  Future<void> _handlePaymentConfirmation(
+    String typeService,
+    Map<String, dynamic> champsPersonnalises,
+    num? montantTotal,
+    Map<String, dynamic> service,
+  ) async {
+    debugPrint('[EnterpriseDetailsPage] _handlePaymentConfirmation appelé');
+    debugPrint('[EnterpriseDetailsPage] Type service: $typeService');
+    debugPrint('[EnterpriseDetailsPage] Montant total: $montantTotal');
+    debugPrint('[EnterpriseDetailsPage] Service: $service');
+    
+    if (montantTotal == null && typeService != 'prise_rdv') {
+      debugPrint('[EnterpriseDetailsPage] Erreur: montantTotal est null');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Impossible de déterminer le montant du paiement'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+
+    // Pour prise_rdv gratuit, montantTotal peut être 0 ou null
+    if (typeService == 'prise_rdv' && montantTotal == null) {
+      montantTotal = 0;
+    }
+
+    // Récupérer les informations du client connecté
+    final user = await SessionManager.getUser();
+    debugPrint('[EnterpriseDetailsPage] User récupéré: $user');
+    final clientId = user?['id'] as int?;
+    debugPrint('[EnterpriseDetailsPage] Client ID: $clientId');
+    
+    // Préparer l'adresse du client pour la livraison
+    Map<String, dynamic>? clientAddress;
+    if (user != null) {
+      final adresse = user['adresse']?.toString();
+      final ville = user['ville']?.toString();
+      if (adresse != null && ville != null && adresse.isNotEmpty && ville.isNotEmpty) {
+        clientAddress = {
+          'adresse': adresse,
+          'ville': ville,
+          'commune': user['commune']?.toString() ?? '',
+          'pays': user['pays']?.toString() ?? 'Bénin',
+        };
+      }
+    }
+    debugPrint('[EnterpriseDetailsPage] Client address: $clientAddress');
+    
+    final serviceId = service['id'] as int?;
+    debugPrint('[EnterpriseDetailsPage] Service ID: $serviceId');
+    
+    if (serviceId == null) {
+      debugPrint('[EnterpriseDetailsPage] Erreur: serviceId est null');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Informations de service invalides'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+    
+    if (clientId == null) {
+      debugPrint('[EnterpriseDetailsPage] Erreur: clientId est null');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Vous devez être connecté pour effectuer un paiement'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+
+    // Préparer les informations du payeur
+    String? payerName;
+    String? phone;
+    String? raisonSociale;
+    if (user != null) {
+      final nom = user['nom']?.toString();
+      final prenom = user['prenom']?.toString();
+      if (nom != null && prenom != null) {
+        payerName = '$prenom $nom';
+        raisonSociale = '$prenom $nom'; // Raison sociale = nom complet
+      } else if (nom != null) {
+        payerName = nom;
+        raisonSociale = nom;
+      } else if (prenom != null) {
+        raisonSociale = prenom;
+      }
+      phone = user['telephone']?.toString();
+    }
+    debugPrint('[EnterpriseDetailsPage] Payer name: $payerName');
+    debugPrint('[EnterpriseDetailsPage] Phone: $phone');
+
+    // Fermer la modal
+    Navigator.pop(context);
+
+    // Afficher un indicateur de chargement
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => const Center(
+        child: CircularProgressIndicator(),
+      ),
+    );
+
+    try {
+      debugPrint('[EnterpriseDetailsPage] Appel initiatePayment avec:');
+      debugPrint('[EnterpriseDetailsPage] - montant: $montantTotal');
+      debugPrint('[EnterpriseDetailsPage] - serviceId: $serviceId');
+      debugPrint('[EnterpriseDetailsPage] - entrepriseId: null');
+      debugPrint('[EnterpriseDetailsPage] - clientId: $clientId');
+      debugPrint('[EnterpriseDetailsPage] - description: ${service['nom']?.toString()}');
+      debugPrint('[EnterpriseDetailsPage] - payerName: $payerName');
+      debugPrint('[EnterpriseDetailsPage] - phone: $phone');
+      debugPrint('[EnterpriseDetailsPage] - raisonSociale: $raisonSociale');
+      
+      // S'assurer que le montant est valide
+      final montantFinal = montantTotal ?? 0.0;
+      if (montantFinal <= 0 && typeService != 'prise_rdv') {
+        debugPrint('[EnterpriseDetailsPage] Erreur: montant final invalide: $montantFinal');
+        if (!mounted) return;
+        Navigator.pop(context); // Fermer le dialog de chargement
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Le montant doit être supérieur à 0'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+        return;
+      }
+      
+      debugPrint('[EnterpriseDetailsPage] Montant final à envoyer: $montantFinal');
+      
+      // Récupérer l'entreprise_id du service
+      final entrepriseId = service['entreprise_id'] is int
+          ? service['entreprise_id'] as int?
+          : (service['entreprise'] is Map<String, dynamic>
+              ? (service['entreprise']['id'] as int?)
+              : null);
+
+      // Préparer les données de rendez-vous si applicable
+      Map<String, dynamic>? rdvData;
+      if (typeService == 'prise_rdv' && _selectedRdvJour != null && _selectedRdvCreneau != null && _selectedLocationType != null) {
+        // Calculer la prochaine date correspondant au jour sélectionné
+        final dateRdv = _calculateNextDateForDay(_selectedRdvJour!);
+        
+        rdvData = {
+          'date': dateRdv,
+          'jour': _selectedRdvJour!,
+          'heure_debut': _selectedRdvCreneau!['debut']?.toString() ?? '',
+          'heure_fin': _selectedRdvCreneau!['fin']?.toString() ?? '',
+          'location_type': _selectedLocationType!,
+        };
+      }
+      
+      // Initier le paiement
+      final paymentData = await _paymentService.initiatePayment(
+        montant: montantFinal,
+        serviceId: serviceId,
+        typeService: typeService,
+        champsPersonnalises: champsPersonnalises,
+        entrepriseId: entrepriseId,
+        clientId: clientId,
+        description: service['nom']?.toString(),
+        payerName: payerName,
+        phone: phone,
+        raisonSociale: raisonSociale, // Requis par Bamboo Pay
+        clientAddress: clientAddress,
+        rdvData: rdvData,
+      );
+
+      debugPrint('[EnterpriseDetailsPage] Payment data reçue: $paymentData');
+
+      // Fermer l'indicateur de chargement
+      if (!mounted) return;
+      Navigator.pop(context);
+
+      final redirectUrl = paymentData['redirect_url'] as String?;
+      final referenceTransaction = paymentData['reference_transaction'] as String?;
+      final paymentId = paymentData['paiement']?['id'] as int?;
+      
+      debugPrint('[EnterpriseDetailsPage] Redirect URL: $redirectUrl');
+      debugPrint('[EnterpriseDetailsPage] Reference transaction: $referenceTransaction');
+      debugPrint('[EnterpriseDetailsPage] Payment ID: $paymentId');
+
+      if (redirectUrl == null || redirectUrl.isEmpty) {
+        debugPrint('[EnterpriseDetailsPage] Erreur: redirectUrl est null ou vide');
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Erreur: URL de redirection non disponible'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+        return;
+      }
+
+      // Ouvrir la WebView de paiement
+      if (!mounted) return;
+      await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (context) => PaymentWebViewPage(
+            paymentUrl: redirectUrl,
+            referenceTransaction: referenceTransaction,
+          ),
+        ),
+      );
+
+      // TODO: Rafraîchir les données si nécessaire
+    } catch (e) {
+      debugPrint('[EnterpriseDetailsPage] Exception lors de l\'initiation du paiement: $e');
+      debugPrint('[EnterpriseDetailsPage] Type d\'exception: ${e.runtimeType}');
+      
+      if (e is ApiException) {
+        debugPrint('[EnterpriseDetailsPage] ApiException - Message: ${e.message}');
+        debugPrint('[EnterpriseDetailsPage] ApiException - Status code: ${e.statusCode}');
+        debugPrint('[EnterpriseDetailsPage] ApiException - Body: ${e.body}');
+      } else {
+        debugPrint('[EnterpriseDetailsPage] Stack trace: ${StackTrace.current}');
+      }
+      
+      // Fermer l'indicateur de chargement
+      if (!mounted) return;
+      Navigator.pop(context);
+
+      // Afficher l'erreur
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Erreur lors de l\'initiation du paiement: ${e.toString()}'),
+          backgroundColor: AppColors.error,
+          duration: const Duration(seconds: 5),
+        ),
+      );
+    }
   }
 
   // Méthodes utilitaires pour les sections
@@ -1178,7 +2380,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
       title,
       style: AppTextStyles.titleMedium.copyWith(
         fontWeight: FontWeight.bold,
-        color: AppColors.primary,
+        color: AppColors.veryfyBlue,
       ),
     );
   }
@@ -1228,11 +2430,11 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
       children: [
         CircleAvatar(
           radius: 30,
-          backgroundColor: AppColors.primary.withOpacity(0.1),
+          backgroundColor: AppColors.veryfyBlue.withOpacity(0.1),
           child: Text(
             initials.toUpperCase(),
             style: AppTextStyles.titleMedium.copyWith(
-              color: AppColors.primary,
+              color: AppColors.veryfyBlue,
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -1284,101 +2486,221 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
     IconData icon,
     Color color,
   ) {
-    final isSelected = _selectedService != null &&
-        _selectedService!['id'] == service['id'];
+    // Récupérer les documents du service
+    final documents = service['documents'] as List<dynamic>?;
+    debugPrint('[EnterpriseDetailsPage] Service ${service['id']} - Documents: $documents');
     
-    return InkWell(
-      onTap: () {
-        setState(() {
-          _selectedService = isSelected ? null : service;
-        });
-      },
-      borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-      child: Container(
-        padding: const EdgeInsets.all(AppDimensions.spacingM),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary.withOpacity(0.1) : Colors.white,
-          borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-          border: Border.all(
-            color: isSelected ? AppColors.primary : AppColors.border,
-            width: isSelected ? 2 : 1,
+    // Filtrer les documents pour ne garder que les images
+    final imageDocuments = documents != null
+        ? documents
+            .whereType<dynamic>()
+            .map<Map<String, dynamic>?>((item) {
+              if (item is Map<String, dynamic>) return item;
+              if (item is Map) return Map<String, dynamic>.from(item.cast<dynamic, dynamic>());
+              return null;
+            })
+            .whereType<Map<String, dynamic>>()
+            .where((doc) {
+              final isImage = _isImageDocument(doc);
+              debugPrint('[EnterpriseDetailsPage] Document ${doc['id']} - extension: ${doc['extension']}, isImage: $isImage');
+              return isImage;
+            })
+            .toList()
+        : <Map<String, dynamic>>[];
+    
+    debugPrint('[EnterpriseDetailsPage] Service ${service['id']} - Image documents trouvés: ${imageDocuments.length}');
+    
+    // Construire les URLs des images
+    final imageUrls = imageDocuments
+        .map((doc) {
+          final chemin = doc['chemin_fichier']?.toString();
+          final url = _buildImageUrl(chemin);
+          debugPrint('[EnterpriseDetailsPage] Document ${doc['id']} - chemin: $chemin, URL: $url');
+          return url;
+        })
+        .where((url) => url.isNotEmpty)
+        .toList();
+    
+    debugPrint('[EnterpriseDetailsPage] Service ${service['id']} - URLs d\'images finales: $imageUrls');
+    
+    final typeService = service['type_service']?.toString() ?? '';
+    final buttonText = _getReservationConfirmButtonText(typeService);
+    
+    return Card(
+      elevation: 2,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppDimensions.radiusL),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Carousel d'images du service
+          ClipRRect(
+            borderRadius: const BorderRadius.only(
+              topLeft: Radius.circular(AppDimensions.radiusL),
+              topRight: Radius.circular(AppDimensions.radiusL),
+            ),
+            child: _ServiceImageCarousel(
+              imageUrls: imageUrls,
+              icon: icon,
+              color: color,
+            ),
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.1),
-              blurRadius: 4,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 50,
-              height: 50,
-              decoration: BoxDecoration(
-                color: color.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(AppDimensions.radiusS),
-              ),
-              child: Icon(icon, color: color, size: 24),
-            ),
-            const SizedBox(width: AppDimensions.spacingM),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          title,
-                          style: AppTextStyles.bodyMedium.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: isSelected ? AppColors.primary : AppColors.textPrimary,
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      if (isSelected)
-                        Icon(
-                          Icons.check_circle,
-                          color: AppColors.primary,
-                          size: 20,
-                        ),
-                    ],
+          // Contenu de la card
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Titre et type
+                Text(
+                  title,
+                  style: AppTextStyles.bodyLarge.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.veryfyBlueDeep,
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    description,
-                    style: AppTextStyles.bodySmall.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _getServiceTypeLabel(typeService),
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: color,
+                    fontWeight: FontWeight.w600,
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    price,
-                    style: AppTextStyles.bodySmall.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.primary,
-                      fontSize: 12,
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 12),
+                // Description
+                Text(
+                  description.isNotEmpty
+                      ? description
+                      : 'Aucune description disponible',
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: AppColors.textSecondary,
+                    height: 1.4,
                   ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                // Infos spécifiques (stock, durée, etc.)
+                if (_buildServiceSpecificInfo(service, compact: true).isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  ..._buildServiceSpecificInfo(service, compact: true),
                 ],
-              ),
+                const SizedBox(height: 16),
+                // Prix
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Prix',
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      price,
+                      style: AppTextStyles.titleMedium.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.veryfyBlue,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                // Bouton - Pleine largeur
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () => _showReservationModal(service),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.veryfyBlue,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 14,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+                      ),
+                    ),
+                    child: Text(buttonText),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
   
+  /// Parse les champs personnalisés qui peuvent être un Map ou une String JSON
+  Map<String, dynamic> _parseChampsPersonnalises(Map<String, dynamic> service) {
+    final champs = service['champs_personnalises'];
+    if (champs == null) return {};
+    if (champs is Map<String, dynamic>) return champs;
+    if (champs is String && champs.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(champs);
+        if (decoded is Map<String, dynamic>) return decoded;
+      } catch (_) {
+        // Ignore JSON parse errors
+      }
+    }
+    return {};
+  }
+
   String _formatServicePrice(Map<String, dynamic> service) {
+    final typeService = service['type_service']?.toString() ?? '';
+    final champs = _parseChampsPersonnalises(service);
+    
+    switch (typeService) {
+      case 'vente_produit':
+        final prixUnitaire = _parseToNum(champs['prix_unitaire']);
+        final unite = champs['unite']?.toString();
+        if (prixUnitaire != null) {
+          return '${prixUnitaire.toStringAsFixed(0)} FCFA${unite != null ? ' / $unite' : ''}';
+        }
+        break;
+      case 'prise_rdv':
+        final rdvPayant = champs['rdv_payant'] as bool? ?? false;
+        if (rdvPayant) {
+          final prixRdv = _parseToNum(champs['prix_rdv']);
+          if (prixRdv != null) {
+            return '${prixRdv.toStringAsFixed(0)} FCFA';
+          }
+        }
+        return 'Gratuit';
+      case 'prestation_service':
+        final prix = _parseToNum(champs['prix']);
+        final unitePrix = champs['unite_prix']?.toString();
+        if (prix != null) {
+          String uniteText = '';
+          if (unitePrix != null) {
+            switch (unitePrix) {
+              case 'forfait':
+                uniteText = '';
+                break;
+              case 'par_heure':
+                uniteText = ' / heure';
+                break;
+              case 'par_m2':
+                uniteText = ' / m²';
+                break;
+              case 'par_unite':
+                uniteText = ' / unité';
+                break;
+            }
+          }
+          return '${prix.toStringAsFixed(0)} FCFA$uniteText';
+        }
+        break;
+    }
+    
+    // Fallback pour les anciens services ou types inconnus
     final prixMin = _parseToNum(service['prix_minimum']);
     final prixMax = _parseToNum(service['prix_maximum']);
     final unite = service['unite_prix'] as String?;
@@ -1403,52 +2725,132 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
     }
     return null;
   }
+
+  /// Construit les widgets d'infos spécifiques selon le type de service
+  List<Widget> _buildServiceSpecificInfo(Map<String, dynamic> service, {bool compact = false}) {
+    final typeService = service['type_service']?.toString() ?? '';
+    final champs = _parseChampsPersonnalises(service);
+    final iconSize = compact ? 16.0 : 16.0;
+    final spacing = compact ? AppDimensions.spacingS : 4.0;
+    final textStyle = compact 
+        ? AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary)
+        : AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary, fontSize: 11);
+    
+    switch (typeService) {
+      case 'vente_produit':
+        final stock = _parseToNum(champs['quantite_disponible'] ?? champs['stock_actuel']);
+        if (stock != null) {
+          return [
+            SizedBox(height: spacing),
+            Row(
+              children: [
+                Icon(Icons.inventory_2_outlined, size: iconSize, color: AppColors.textSecondary),
+                SizedBox(width: compact ? 6 : 4),
+                Text(
+                  compact ? 'Stock: ${stock.toStringAsFixed(0)}' : 'Stock: ${stock.toStringAsFixed(0)}',
+                  style: textStyle,
+                ),
+              ],
+            ),
+          ];
+        }
+        break;
+      case 'prise_rdv':
+        final duree = _parseToNum(champs['duree_rdv_minutes']);
+        if (duree != null) {
+          return [
+            SizedBox(height: spacing),
+            Row(
+              children: [
+                Icon(Icons.access_time_outlined, size: iconSize, color: AppColors.textSecondary),
+                SizedBox(width: compact ? 6 : 4),
+                Text(
+                  compact ? 'Durée: ${duree.toStringAsFixed(0)} min' : 'Durée: ${duree.toStringAsFixed(0)} minutes',
+                  style: textStyle,
+                ),
+              ],
+            ),
+          ];
+        }
+        break;
+      case 'prestation_service':
+        final unitePrix = champs['unite_prix']?.toString();
+        if (unitePrix != null && unitePrix != 'forfait') {
+          return [
+            SizedBox(height: spacing),
+            Row(
+              children: [
+                Icon(Icons.info_outline, size: iconSize, color: AppColors.textSecondary),
+                SizedBox(width: compact ? 6 : 4),
+                Text(
+                  'Unité: $unitePrix',
+                  style: textStyle,
+                ),
+              ],
+            ),
+          ];
+        }
+        break;
+    }
+    return [];
+  }
   
-  IconData _getServiceIcon(String? categorie) {
-    switch (categorie?.toLowerCase()) {
-      case 'nettoyage':
-        return Icons.cleaning_services;
-      case 'plomberie':
-        return Icons.plumbing;
-      case 'électricité':
-      case 'electricite':
-        return Icons.electrical_services;
-      case 'jardinage':
-        return Icons.local_florist;
-      case 'peinture':
-        return Icons.format_paint;
-      case 'construction':
+  IconData _getServiceIcon(String? typeService) {
+    switch (typeService?.toLowerCase()) {
+      case 'vente_produit':
+        return Icons.shopping_cart;
+      case 'prise_rdv':
+        return Icons.calendar_today;
+      case 'prestation_service':
         return Icons.build;
-      case 'déménagement':
-      case 'demenagement':
-        return Icons.local_shipping;
       default:
         return Icons.work;
     }
   }
   
-  Color _getServiceColor(String? categorie) {
-    switch (categorie?.toLowerCase()) {
-      case 'nettoyage':
+  Color _getServiceColor(String? typeService) {
+    switch (typeService?.toLowerCase()) {
+      case 'vente_produit':
         return Colors.blue;
-      case 'plomberie':
-        return Colors.green;
-      case 'électricité':
-      case 'electricite':
+      case 'prise_rdv':
+        return AppColors.success;
+      case 'prestation_service':
         return Colors.orange;
-      case 'jardinage':
-        return Colors.green.shade700;
-      case 'peinture':
-        return Colors.purple;
-      case 'construction':
-        return Colors.brown;
-      case 'déménagement':
-      case 'demenagement':
-        return Colors.indigo;
       default:
-        return AppColors.primary;
+        return AppColors.veryfyBlue;
     }
   }
+
+  String _getServiceTypeLabel(String? typeService) {
+    switch (typeService?.toLowerCase()) {
+      case 'vente_produit':
+        return 'Vente de produit';
+      case 'prise_rdv':
+        return 'Prise de rendez-vous';
+      case 'prestation_service':
+        return 'Prestation de service';
+      default:
+        return 'Service';
+    }
+  }
+
+  /// Construit l'URL complète d'une image depuis le chemin relatif
+  String _buildImageUrl(String? cheminFichier) {
+    if (cheminFichier == null || cheminFichier.isEmpty) {
+      return '';
+    }
+    if (cheminFichier.startsWith('http')) {
+      return cheminFichier;
+    }
+    return '${AppConfig.baseUrlImage}$cheminFichier';
+  }
+
+  /// Vérifie si un document est une image selon son extension
+  bool _isImageDocument(Map<String, dynamic> document) {
+    final extension = (document['extension'] ?? '').toString().toLowerCase();
+    return ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'].contains(extension);
+  }
+
 }
 
 class _TabBarDelegate extends SliverPersistentHeaderDelegate {
@@ -1472,3 +2874,121 @@ class _TabBarDelegate extends SliverPersistentHeaderDelegate {
     return false;
   }
 }
+
+/// Widget pour afficher un carousel d'images dans les cartes de service
+class _ServiceImageCarousel extends StatefulWidget {
+  final List<String> imageUrls;
+  final IconData icon;
+  final Color color;
+
+  const _ServiceImageCarousel({
+    required this.imageUrls,
+    required this.icon,
+    required this.color,
+  });
+
+  @override
+  State<_ServiceImageCarousel> createState() => _ServiceImageCarouselState();
+}
+
+class _ServiceImageCarouselState extends State<_ServiceImageCarousel> {
+  late PageController _pageController;
+  int _currentPage = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController();
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final imageUrls = widget.imageUrls;
+    final hasImages = imageUrls.isNotEmpty;
+    final imageCount = hasImages ? imageUrls.length : 1;
+
+    return SizedBox(
+      height: 280,
+      width: double.infinity,
+      child: Stack(
+        children: [
+          // PageView pour les images
+          PageView.builder(
+            controller: _pageController,
+            onPageChanged: (index) {
+              setState(() {
+                _currentPage = index;
+              });
+            },
+            itemCount: imageCount,
+            itemBuilder: (context, index) {
+              if (hasImages && index < imageUrls.length) {
+                return Image.network(
+                  imageUrls[index],
+                  fit: BoxFit.cover,
+                  loadingBuilder: (context, child, loadingProgress) {
+                    if (loadingProgress == null) return child;
+                    return Container(
+                      color: AppColors.border,
+                      child: Center(
+                        child: CircularProgressIndicator(
+                          value: loadingProgress.expectedTotalBytes != null
+                              ? loadingProgress.cumulativeBytesLoaded /
+                                  loadingProgress.expectedTotalBytes!
+                              : null,
+                        ),
+                      ),
+                    );
+                  },
+                  errorBuilder: (context, error, stackTrace) {
+                    return Container(
+                      color: AppColors.border,
+                      child: Icon(widget.icon, size: 64, color: widget.color),
+                    );
+                  },
+                );
+              } else {
+                // Aucune image disponible
+                return Container(
+                  color: AppColors.border,
+                  child: Icon(widget.icon, size: 64, color: widget.color),
+                );
+              }
+            },
+          ),
+          // Indicateurs de pagination (seulement si plusieurs images)
+          if (hasImages && imageUrls.length > 1)
+            Positioned(
+              bottom: 8,
+              left: 0,
+              right: 0,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(
+                  imageUrls.length,
+                  (index) => Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: index == _currentPage
+                          ? Colors.white
+                          : Colors.white.withOpacity(0.4),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+

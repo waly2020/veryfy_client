@@ -22,6 +22,7 @@ class _RegisterPageState extends State<RegisterPage> {
   final _confirmPasswordController = TextEditingController();
   String _selectedClientType = 'particulier';
   bool _isPasswordVisible = false;
+  bool _isConfirmPasswordVisible = false;
   bool _isSubmitting = false;
   final _authService = AuthService();
 
@@ -44,66 +45,89 @@ class _RegisterPageState extends State<RegisterPage> {
           padding: const EdgeInsets.all(AppDimensions.screenPadding),
           child: Form(
             key: _formKey,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: MediaQuery.of(context).size.height - 
-                          MediaQuery.of(context).padding.top - 
-                          MediaQuery.of(context).padding.bottom - 
-                          (AppDimensions.screenPadding * 2),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Titre d'accueil
-                  _buildWelcomeTitle(),
-                  
-                  const SizedBox(height: AppDimensions.spacingXXL),
-                  
-                  // Champ Nom
-                  _buildNameField(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Logo Veryfy
+                _buildLogo(),
+                
+                const SizedBox(height: AppDimensions.spacingXXL),
+                
+                // Titre d'accueil
+                _buildWelcomeTitle(),
+                
+                const SizedBox(height: AppDimensions.spacingXL),
+                
+                // Champ Prénom
+                _buildFirstNameField(),
 
-                  const SizedBox(height: AppDimensions.spacingL),
-                  
-                  // Champ Prénom
-                  _buildFirstNameField(),
-                  
-                  const SizedBox(height: AppDimensions.spacingL),
-                  
-                  // Champ Email
-                  _buildEmailField(),
-                  
-                  const SizedBox(height: AppDimensions.spacingL),
-                  
-                  // Champ Mot de passe
-                  _buildPasswordField(),
-                  
-                  const SizedBox(height: AppDimensions.spacingXL),
+                const SizedBox(height: AppDimensions.spacingL),
+                
+                // Champ Nom
+                _buildNameField(),
+                
+                const SizedBox(height: AppDimensions.spacingL),
+                
+                // Champ Email
+                _buildEmailField(),
+                
+                const SizedBox(height: AppDimensions.spacingL),
+                
+                // Champ Mot de passe
+                _buildPasswordField(),
+                
+                const SizedBox(height: AppDimensions.spacingL),
 
-                  // Champ confirmation mot de passe
-                  _buildPasswordConfirmationField(),
+                // Champ confirmation mot de passe
+                _buildPasswordConfirmationField(),
 
-                  const SizedBox(height: AppDimensions.spacingXL),
+                const SizedBox(height: AppDimensions.spacingL),
 
-                  // Sélecteur de type de client
-                  _buildClientTypeField(),
-                  
-                  // Bouton d'inscription
-                  _buildRegisterButton(),
-                  
-                  const SizedBox(height: AppDimensions.spacingL),
-                  
-                  // Lien de connexion
-                  _buildLoginLink(),
-                  
-                  const SizedBox(height: AppDimensions.spacingXXL),
-                  
-                  // Bouton Google
-                  _buildGoogleButton(),
-                ],
-              ),
+                // Sélecteur de type de client
+                _buildClientTypeField(),
+                
+                const SizedBox(height: AppDimensions.spacingXL),
+                
+                // Bouton d'inscription
+                _buildRegisterButton(),
+                
+                const SizedBox(height: AppDimensions.spacingXL),
+                
+                // Divider avec texte
+                _buildDivider(),
+                
+                const SizedBox(height: AppDimensions.spacingXL),
+                
+                // Bouton Google
+                _buildGoogleButton(),
+                
+                const SizedBox(height: AppDimensions.spacingXL),
+                
+                // Lien de connexion
+                _buildLoginLink(),
+                
+                SizedBox(height: MediaQuery.of(context).padding.bottom),
+              ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLogo() {
+    return Center(
+      child: Container(
+        width: 80,
+        height: 80,
+        decoration: BoxDecoration(
+          color: AppColors.veryfyBlue,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: const Icon(
+          Icons.verified_user,
+          color: Colors.white,
+          size: 40,
         ),
       ),
     );
@@ -114,30 +138,50 @@ class _RegisterPageState extends State<RegisterPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Inscrivez-vous,',
+          'Créer un compte',
           style: AppTextStyles.titleLarge.copyWith(
-            color: AppColors.primary,
-            fontSize: 28,
+            color: AppColors.veryfyBlue,
+            fontSize: 32,
             fontWeight: FontWeight.bold,
           ),
         ),
         const SizedBox(height: AppDimensions.spacingS),
         Text(
-          'et découvrez les prestataires',
-          style: AppTextStyles.titleLarge.copyWith(
+          'Rejoignez-nous dès aujourd\'hui',
+          style: AppTextStyles.bodyLarge.copyWith(
+            color: AppColors.textSecondary,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFirstNameField() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Prénom',
+          style: AppTextStyles.labelMedium.copyWith(
             color: AppColors.textPrimary,
-            fontSize: 24,
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.w600,
           ),
         ),
         const SizedBox(height: AppDimensions.spacingS),
-        Text(
-          'de confiances.',
-          style: AppTextStyles.titleLarge.copyWith(
-            color: AppColors.textPrimary,
-            fontSize: 24,
-            fontWeight: FontWeight.w500,
-          ),
+        TextFormField(
+          controller: _firstNameController,
+          keyboardType: TextInputType.name,
+          style: AppTextStyles.bodyMedium,
+          decoration: _inputDecoration(hint: 'Jean'),
+          validator: (value) {
+            if (value == null || value.isEmpty) {
+              return 'Veuillez saisir votre prénom';
+            }
+            if (value.length < 2) {
+              return 'Le prénom doit contenir au moins 2 caractères';
+            }
+            return null;
+          },
         ),
       ],
     );
@@ -149,16 +193,17 @@ class _RegisterPageState extends State<RegisterPage> {
       children: [
         Text(
           'Nom',
-          style: AppTextStyles.labelMedium,
+          style: AppTextStyles.labelMedium.copyWith(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w600,
+          ),
         ),
         const SizedBox(height: AppDimensions.spacingS),
         TextFormField(
           controller: _nameController,
           keyboardType: TextInputType.name,
-          decoration: InputDecoration(
-            hintText: 'Septa',
-            hintStyle: AppTextStyles.hint,
-          ),
+          style: AppTextStyles.bodyMedium,
+          decoration: _inputDecoration(hint: 'Dupont'),
           validator: (value) {
             if (value == null || value.isEmpty) {
               return 'Veuillez saisir votre nom';
@@ -178,17 +223,18 @@ class _RegisterPageState extends State<RegisterPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Email address',
-          style: AppTextStyles.labelMedium,
+          'Email',
+          style: AppTextStyles.labelMedium.copyWith(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w600,
+          ),
         ),
         const SizedBox(height: AppDimensions.spacingS),
         TextFormField(
           controller: _emailController,
           keyboardType: TextInputType.emailAddress,
-          decoration: InputDecoration(
-            hintText: 'septa.git@gmail.com',
-            hintStyle: AppTextStyles.hint,
-          ),
+          style: AppTextStyles.bodyMedium,
+          decoration: _inputDecoration(hint: 'votre@email.com'),
           validator: (value) {
             if (value == null || value.isEmpty) {
               return 'Veuillez saisir votre email';
@@ -209,15 +255,18 @@ class _RegisterPageState extends State<RegisterPage> {
       children: [
         Text(
           'Mot de passe',
-          style: AppTextStyles.labelMedium,
+          style: AppTextStyles.labelMedium.copyWith(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w600,
+          ),
         ),
         const SizedBox(height: AppDimensions.spacingS),
         TextFormField(
           controller: _passwordController,
           obscureText: !_isPasswordVisible,
-          decoration: InputDecoration(
-            hintText: '•••••••••••••••',
-            hintStyle: AppTextStyles.hint,
+          style: AppTextStyles.bodyMedium,
+          decoration: _inputDecoration(
+            hint: '••••••••',
             suffixIcon: IconButton(
               icon: Icon(
                 _isPasswordVisible ? Icons.visibility : Icons.visibility_off,
@@ -234,8 +283,8 @@ class _RegisterPageState extends State<RegisterPage> {
             if (value == null || value.isEmpty) {
               return 'Veuillez saisir votre mot de passe';
             }
-            if (value.length < 6) {
-              return 'Le mot de passe doit contenir au moins 6 caractères';
+            if (value.length < 8) {
+              return 'Le mot de passe doit contenir au moins 8 caractères';
             }
             return null;
           },
@@ -244,70 +293,206 @@ class _RegisterPageState extends State<RegisterPage> {
     );
   }
 
-  Widget _buildRegisterButton() {
-    return ElevatedButton(
-      onPressed: _isSubmitting ? null : _handleRegister,
-      child: _isSubmitting
-          ? const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-            )
-          : const Text('Créer un compte'),
+  Widget _buildPasswordConfirmationField() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Confirmer le mot de passe',
+          style: AppTextStyles.labelMedium.copyWith(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: AppDimensions.spacingS),
+        TextFormField(
+          controller: _confirmPasswordController,
+          obscureText: !_isConfirmPasswordVisible,
+          style: AppTextStyles.bodyMedium,
+          decoration: _inputDecoration(
+            hint: '••••••••',
+            suffixIcon: IconButton(
+              icon: Icon(
+                _isConfirmPasswordVisible ? Icons.visibility : Icons.visibility_off,
+                color: AppColors.textSecondary,
+              ),
+              onPressed: () {
+                setState(() {
+                  _isConfirmPasswordVisible = !_isConfirmPasswordVisible;
+                });
+              },
+            ),
+          ),
+          validator: (value) {
+            if (value == null || value.isEmpty) {
+              return 'Veuillez confirmer votre mot de passe';
+            }
+            if (value != _passwordController.text) {
+              return 'Les mots de passe ne correspondent pas';
+            }
+            return null;
+          },
+        ),
+      ],
     );
   }
 
-  Widget _buildLoginLink() {
-    return RichText(
-      textAlign: TextAlign.center,
-      text: TextSpan(
-        style: AppTextStyles.bodyMedium,
-        children: [
-          const TextSpan(
-            text: 'Vous avez déjà un compte ? ',
-            style: TextStyle(color: AppColors.textPrimary),
+  Widget _buildClientTypeField() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Type de compte',
+          style: AppTextStyles.labelMedium.copyWith(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w600,
           ),
-          WidgetSpan(
-            child: GestureDetector(
-              onTap: _navigateToLogin,
-              child: Text(
-                'Connectez-vous ici',
-                style: AppTextStyles.link.copyWith(
-                  decoration: TextDecoration.underline,
+        ),
+        const SizedBox(height: AppDimensions.spacingS),
+        DropdownButtonFormField<String>(
+          value: _selectedClientType,
+          style: AppTextStyles.bodyMedium,
+          decoration: _inputDecoration(hint: 'Sélectionnez un type'),
+          dropdownColor: AppColors.surface,
+          items: const [
+            DropdownMenuItem(
+              value: 'particulier',
+              child: Text('Particulier'),
+            ),
+            DropdownMenuItem(
+              value: 'entreprise',
+              child: Text('Entreprise'),
+            ),
+          ],
+          onChanged: (value) {
+            if (value != null) {
+              setState(() {
+                _selectedClientType = value;
+              });
+            }
+          },
+        ),
+      ],
+    );
+  }
+
+  InputDecoration _inputDecoration({
+    required String hint,
+    Widget? suffixIcon,
+  }) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: AppTextStyles.hint,
+      filled: true,
+      fillColor: AppColors.surface,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+        borderSide: const BorderSide(color: AppColors.border),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+        borderSide: const BorderSide(color: AppColors.border),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+        borderSide: const BorderSide(color: AppColors.veryfyBlue, width: 2),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+        borderSide: const BorderSide(color: AppColors.error),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+        borderSide: const BorderSide(color: AppColors.error, width: 2),
+      ),
+      suffixIcon: suffixIcon,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: AppDimensions.spacingM,
+        vertical: AppDimensions.spacingM,
+      ),
+    );
+  }
+
+  Widget _buildRegisterButton() {
+    return SizedBox(
+      height: 56,
+      child: ElevatedButton(
+        onPressed: _isSubmitting ? null : _handleRegister,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.veryfyBlue,
+          foregroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+          ),
+          elevation: 0,
+        ),
+        child: _isSubmitting
+            ? const SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                ),
+              )
+            : Text(
+                'Créer mon compte',
+                style: AppTextStyles.bodyLarge.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
+      ),
+    );
+  }
+
+  Widget _buildDivider() {
+    return Row(
+      children: [
+        Expanded(child: Divider(color: AppColors.border, thickness: 1)),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spacingM),
+          child: Text(
+            'OU',
+            style: AppTextStyles.bodySmall.copyWith(
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w500,
             ),
           ),
-        ],
-      ),
+        ),
+        Expanded(child: Divider(color: AppColors.border, thickness: 1)),
+      ],
     );
   }
 
   Widget _buildGoogleButton() {
-    return OutlinedButton.icon(
-      onPressed: _handleGoogleRegister,
-      icon: _buildGoogleIcon(),
-      label: const Text(
-        'Connexion avec Google',
-        style: TextStyle(
-          color: AppColors.textPrimary,
-          fontWeight: FontWeight.w500,
+    return SizedBox(
+      height: 56,
+      child: OutlinedButton.icon(
+        onPressed: _handleGoogleRegister,
+        icon: _buildGoogleIcon(),
+        label: Text(
+          'Continuer avec Google',
+          style: AppTextStyles.bodyMedium.copyWith(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w600,
+          ),
         ),
-      ),
-      style: OutlinedButton.styleFrom(
-        side: const BorderSide(color: AppColors.border),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+        style: OutlinedButton.styleFrom(
+          side: const BorderSide(color: AppColors.border, width: 1.5),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+          ),
+          backgroundColor: AppColors.surface,
         ),
-        minimumSize: const Size(double.infinity, AppDimensions.buttonHeight),
       ),
     );
   }
 
   Widget _buildGoogleIcon() {
     return Container(
-      width: 20,
-      height: 20,
+      width: 24,
+      height: 24,
       decoration: const BoxDecoration(
         image: DecorationImage(
           image: NetworkImage(
@@ -316,6 +501,31 @@ class _RegisterPageState extends State<RegisterPage> {
           fit: BoxFit.contain,
         ),
       ),
+    );
+  }
+
+  Widget _buildLoginLink() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text(
+          'Déjà un compte ? ',
+          style: AppTextStyles.bodyMedium.copyWith(
+            color: AppColors.textSecondary,
+          ),
+        ),
+        GestureDetector(
+          onTap: _navigateToLogin,
+          child: Text(
+            'Se connecter',
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: AppColors.veryfyBlue,
+              fontWeight: FontWeight.w600,
+              decoration: TextDecoration.underline,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -342,16 +552,40 @@ class _RegisterPageState extends State<RegisterPage> {
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Compte créé avec succès !'),
-          backgroundColor: Colors.green,
+        SnackBar(
+          content: const Text('Compte créé avec succès !'),
+          backgroundColor: AppColors.success,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+          ),
         ),
       );
       Navigator.pushReplacementNamed(context, '/main');
     } on ApiException catch (e) {
-      _showError(e.message);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.message),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+          ),
+        ),
+      );
     } catch (e) {
-      _showError('Une erreur est survenue. Veuillez réessayer.');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Une erreur est survenue. Veuillez réessayer.'),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+          ),
+        ),
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -361,112 +595,9 @@ class _RegisterPageState extends State<RegisterPage> {
     }
   }
 
-  void _showError(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: Colors.red,
-      ),
-    );
-  }
-
-  Widget _buildFirstNameField() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Prénom',
-          style: AppTextStyles.labelMedium,
-        ),
-        const SizedBox(height: AppDimensions.spacingS),
-        TextFormField(
-          controller: _firstNameController,
-          keyboardType: TextInputType.name,
-          decoration: InputDecoration(
-            hintText: 'Pauline',
-            hintStyle: AppTextStyles.hint,
-          ),
-          validator: (value) {
-            if (value == null || value.isEmpty) {
-              return 'Veuillez saisir votre prénom';
-            }
-            if (value.length < 2) {
-              return 'Le prénom doit contenir au moins 2 caractères';
-            }
-            return null;
-          },
-        ),
-      ],
-    );
-  }
-
-  Widget _buildPasswordConfirmationField() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Confirmez le mot de passe',
-          style: AppTextStyles.labelMedium,
-        ),
-        const SizedBox(height: AppDimensions.spacingS),
-        TextFormField(
-          controller: _confirmPasswordController,
-          obscureText: true,
-          decoration: InputDecoration(
-            hintText: '•••••••••••••••',
-            hintStyle: AppTextStyles.hint,
-          ),
-          validator: (value) {
-            if (value == null || value.isEmpty) {
-              return 'Veuillez confirmer votre mot de passe';
-            }
-            if (value != _passwordController.text) {
-              return 'Les mots de passe ne correspondent pas';
-            }
-            return null;
-          },
-        ),
-      ],
-    );
-  }
-
-  Widget _buildClientTypeField() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Type de compte',
-          style: AppTextStyles.labelMedium,
-        ),
-        const SizedBox(height: AppDimensions.spacingS),
-        DropdownButtonFormField<String>(
-          value: _selectedClientType,
-          decoration: const InputDecoration(),
-          items: const [
-            DropdownMenuItem(
-              value: 'particulier',
-              child: Text('Particulier'),
-            ),
-            DropdownMenuItem(
-              value: 'entreprise',
-              child: Text('Entreprise'),
-            ),
-          ],
-          onChanged: (value) {
-            if (value != null) {
-              setState(() {
-                _selectedClientType = value;
-              });
-            }
-          },
-        ),
-      ],
-    );
-  }
-
   void _handleGoogleRegister() {
     // TODO: Implémenter l'inscription Google
-    print('Inscription Google');
+    debugPrint('Inscription Google');
   }
 
   void _navigateToLogin() {

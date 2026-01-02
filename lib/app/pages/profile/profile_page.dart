@@ -162,7 +162,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 horizontal: AppDimensions.spacingXL,
                 vertical: AppDimensions.spacingM,
               ),
-              side: BorderSide(color: AppColors.primary),
+              side: BorderSide(color: AppColors.veryfyBlue),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(AppDimensions.radiusM),
               ),
@@ -170,7 +170,7 @@ class _ProfilePageState extends State<ProfilePage> {
             child: Text(
               'Modifier mon profil',
               style: AppTextStyles.bodyMedium.copyWith(
-                color: AppColors.primary,
+                color: AppColors.veryfyBlue,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -208,7 +208,7 @@ class _ProfilePageState extends State<ProfilePage> {
               'Terminées',
               '9',
               Icons.check_circle,
-              Colors.green,
+              AppColors.success,
             ),
           ),
         ],
@@ -281,7 +281,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 child: _buildActionButton(
                   'Mes favoris',
                   Icons.favorite,
-                  Colors.red,
+                  AppColors.error,
                 ),
               ),
             ],
@@ -418,12 +418,12 @@ class _ProfilePageState extends State<ProfilePage> {
       child: ListTile(
         leading: Icon(
           icon,
-          color: isDestructive ? Colors.red : AppColors.textPrimary,
+          color: isDestructive ? AppColors.error : AppColors.textPrimary,
         ),
         title: Text(
           title,
           style: AppTextStyles.bodyMedium.copyWith(
-            color: isDestructive ? Colors.red : AppColors.textPrimary,
+            color: isDestructive ? AppColors.error : AppColors.textPrimary,
           ),
         ),
         trailing: isDestructive && _isLoggingOut
@@ -432,7 +432,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 height: 20,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: isDestructive ? Colors.red : AppColors.primary,
+                  color: isDestructive ? AppColors.error : AppColors.veryfyBlue,
                 ),
               )
             : Icon(
@@ -463,7 +463,7 @@ class _ProfilePageState extends State<ProfilePage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(e.message),
-          backgroundColor: Colors.red,
+          backgroundColor: AppColors.error,
         ),
       );
     } catch (e) {
@@ -472,7 +472,7 @@ class _ProfilePageState extends State<ProfilePage> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Une erreur inattendue est survenue lors de la déconnexion.'),
-          backgroundColor: Colors.red,
+          backgroundColor: AppColors.error,
         ),
       );
     } finally {

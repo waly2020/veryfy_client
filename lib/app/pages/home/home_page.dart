@@ -123,7 +123,7 @@ class _HomePageState extends State<HomePage> {
             },
           );
         },
-        backgroundColor: AppColors.primary,
+        backgroundColor: AppColors.veryfyBlue,
         child: const Icon(Icons.add, color: Colors.white),
       ),
     );
@@ -136,15 +136,15 @@ class _HomePageState extends State<HomePage> {
         children: [
           // Profil utilisateur
           Container(
-            width: 40,
-            height: 40,
+            width: 48,
+            height: 48,
             decoration: BoxDecoration(
-              color: AppColors.primary,
-              borderRadius: BorderRadius.circular(20),
+              color: AppColors.veryfyBlue,
+              borderRadius: BorderRadius.circular(24),
             ),
             child: const Icon(
               Icons.person,
-              color: AppColors.buttonText,
+              color: Colors.white,
               size: 24,
             ),
           ),
@@ -161,23 +161,22 @@ class _HomePageState extends State<HomePage> {
           
           // Icône recherche
           Container(
-            width: 40,
-            height: 40,
+            width: 48,
+            height: 48,
             decoration: BoxDecoration(
-              color: AppColors.background,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.border,
-                  blurRadius: 4,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: AppColors.border),
             ),
-            child: const Icon(
-              Icons.search,
-              color: AppColors.textPrimary,
-              size: 20,
+            child: IconButton(
+              icon: const Icon(
+                Icons.search,
+                color: AppColors.veryfyBlue,
+                size: 22,
+              ),
+              onPressed: () {
+                // TODO: Implémenter la recherche
+              },
             ),
           ),
           
@@ -186,24 +185,18 @@ class _HomePageState extends State<HomePage> {
           // Bouton menu pour ouvrir le drawer
           Builder(
             builder: (context) => Container(
-              width: 40,
-              height: 40,
+              width: 48,
+              height: 48,
               decoration: BoxDecoration(
-                color: AppColors.background,
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.border,
-                    blurRadius: 4,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: AppColors.border),
               ),
               child: IconButton(
                 icon: const Icon(
                   Icons.menu,
-                  color: AppColors.textPrimary,
-                  size: 20,
+                  color: AppColors.veryfyBlue,
+                  size: 22,
                 ),
                 onPressed: () => Scaffold.of(context).openDrawer(),
                 tooltip: 'Ouvrir le menu',
@@ -244,7 +237,7 @@ class _HomePageState extends State<HomePage> {
               width: 8,
               height: 8,
               decoration: BoxDecoration(
-                color: index == _currentPage ? AppColors.primary : AppColors.border,
+                color: index == _currentPage ? AppColors.veryfyBlue : AppColors.border,
                 borderRadius: BorderRadius.circular(4),
               ),
             )),
@@ -476,14 +469,14 @@ class _HomePageState extends State<HomePage> {
                     Text(
                       'Voir tout',
                       style: AppTextStyles.bodyMedium.copyWith(
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.w500,
+                        color: AppColors.veryfyBlue,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(width: 4),
                     const Icon(
                       Icons.arrow_forward_ios,
-                      color: AppColors.primary,
+                      color: AppColors.veryfyBlue,
                       size: 16,
                     ),
                   ],
@@ -560,14 +553,14 @@ class _HomePageState extends State<HomePage> {
                     Text(
                       'Voir tout',
                       style: AppTextStyles.bodyMedium.copyWith(
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.w500,
+                        color: AppColors.veryfyBlue,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(width: 4),
                     const Icon(
                       Icons.arrow_forward_ios,
-                      color: AppColors.primary,
+                      color: AppColors.veryfyBlue,
                       size: 16,
                     ),
                   ],
@@ -701,7 +694,7 @@ class _HomePageState extends State<HomePage> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                       decoration: BoxDecoration(
-                        color: AppColors.primary,
+                        color: AppColors.veryfyBlue,
                         borderRadius: BorderRadius.circular(AppDimensions.radiusS),
                       ),
                       child: Row(
@@ -816,21 +809,12 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _navigateToEnterpriseDetails(Map<String, dynamic> enterpriseData) {
-    final apiEnterpriseData = {
-      'id': enterpriseData['id'],
-      'nom': enterpriseData['nom'],
-      'ville': enterpriseData['ville'],
-      'verifie': enterpriseData['verifie'] ?? false,
-      'image': enterpriseData['image'],
-      'rating': enterpriseData['rating'] ?? 0,
-      'reviewCount': enterpriseData['reviewCount'] ?? 0,
-      'secteur_activite': enterpriseData['secteur_activite'] ?? 'Secteur non renseigné',
-      'description': enterpriseData['description'] ?? 'Description non disponible',
-      'telephone': enterpriseData['telephone'] ?? '',
-      'email': enterpriseData['email'] ?? '',
-      'zones_geographiques': enterpriseData['zones_geographiques'] ?? [],
-      'actif': enterpriseData['actif'] ?? true,
-    };
+    // Passer toutes les données de l'entreprise comme dans enterprises_page.dart
+    final apiEnterpriseData = Map<String, dynamic>.from(enterpriseData)
+      ..putIfAbsent('description', () => 'Description non disponible')
+      ..putIfAbsent('verifie', () => false)
+      ..putIfAbsent('actif', () => true)
+      ..putIfAbsent('zones_geographiques', () => <String>[]);
 
     Navigator.push(
       context,
