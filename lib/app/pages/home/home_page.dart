@@ -809,21 +809,12 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _navigateToEnterpriseDetails(Map<String, dynamic> enterpriseData) {
-    final apiEnterpriseData = {
-      'id': enterpriseData['id'],
-      'nom': enterpriseData['nom'],
-      'ville': enterpriseData['ville'],
-      'verifie': enterpriseData['verifie'] ?? false,
-      'image': enterpriseData['image'],
-      'rating': enterpriseData['rating'] ?? 0,
-      'reviewCount': enterpriseData['reviewCount'] ?? 0,
-      'secteur_activite': enterpriseData['secteur_activite'] ?? 'Secteur non renseigné',
-      'description': enterpriseData['description'] ?? 'Description non disponible',
-      'telephone': enterpriseData['telephone'] ?? '',
-      'email': enterpriseData['email'] ?? '',
-      'zones_geographiques': enterpriseData['zones_geographiques'] ?? [],
-      'actif': enterpriseData['actif'] ?? true,
-    };
+    // Passer toutes les données de l'entreprise comme dans enterprises_page.dart
+    final apiEnterpriseData = Map<String, dynamic>.from(enterpriseData)
+      ..putIfAbsent('description', () => 'Description non disponible')
+      ..putIfAbsent('verifie', () => false)
+      ..putIfAbsent('actif', () => true)
+      ..putIfAbsent('zones_geographiques', () => <String>[]);
 
     Navigator.push(
       context,

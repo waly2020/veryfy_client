@@ -316,6 +316,7 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> with SingleTickerProv
       title: 'Demander un agent',
       defaultType: 'intervention',
       defaultEntrepriseId: entrepriseId,
+      defaultTacheId: widget.taskId,
       onRequestCreated: () {
         _loadTask(isRefresh: true);
       },

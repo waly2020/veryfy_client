@@ -7,12 +7,13 @@ http://localhost:8000/api
 
 ## Authentification
 
-L'API utilise Laravel Sanctum pour l'authentification. Chaque type d'utilisateur (Entreprise, Agent, Client) a ses propres endpoints d'authentification.
+L'API utilise Laravel Sanctum pour l'authentification. Chaque type d'utilisateur (Entreprise, Agent, Client, Admin) a ses propres endpoints d'authentification.
 
 ### Types d'authentification disponibles :
 - **Entreprises** : Interface pour les entreprises inscrites
 - **Agents Veryfy** : Interface pour les agents de Veryfy
 - **Clients** : Interface pour les clients particuliers/entreprises
+- **Administrateurs** : Interface pour les administrateurs Veryfy
 
 ### Utilisation des tokens
 Après connexion, un token d'accès est généré. Ce token doit être inclus dans l'en-tête `Authorization` des requêtes protégées :
@@ -22,6 +23,20 @@ Authorization: Bearer {token}
 ```
 
 Les endpoints nécessitant une authentification utilisent le middleware `auth:sanctum`.
+
+### Sécurité des réponses d'authentification
+
+**Important :** Tous les endpoints d'authentification utilisent des ressources API Laravel pour garantir que les informations sensibles ne sont jamais exposées :
+
+- **Mots de passe** : Jamais retournés dans les réponses JSON
+- **Tokens sensibles** : Les tokens comme `remember_token` ne sont jamais exposés
+- **Format cohérent** : Toutes les réponses utilisent les ressources suivantes :
+  - `EntrepriseResource` pour les entreprises
+  - `AgentResource` pour les agents
+  - `ClientResource` pour les clients
+  - `AdminResource` pour les administrateurs
+
+Les ressources garantissent un format de réponse structuré et sécurisé, excluant automatiquement tous les champs sensibles définis dans les modèles Eloquent.
 
 ---
 
@@ -160,6 +175,8 @@ curl -X POST http://localhost:8000/api/auth/entreprises/login \
 
 ##### Réponse
 
+> **Note :** La réponse utilise `EntrepriseResource` qui exclut automatiquement les informations sensibles (mot de passe, etc.).
+
 ```json
 {
   "success": true,
@@ -167,10 +184,26 @@ curl -X POST http://localhost:8000/api/auth/entreprises/login \
   "data": {
     "entreprise": {
       "id": 1,
+      "agent_id": 5,
       "nom": "Mon Entreprise SARL",
       "email": "contact@monentreprise.com",
+      "telephone": "+225 07 12 34 56 78",
+      "adresse": "123 Avenue de la Paix",
+      "ville": "Abidjan",
+      "secteur_activite": "Nettoyage",
+      "rccm": "CI-ABJ-2023-B-12345",
+      "nif": "M123456789012345",
+      "description": "Entreprise spécialisée dans le nettoyage",
+      "logo": null,
+      "site_web": "https://monentreprise.com",
+      "zones_geographiques": ["Abidjan", "Yamoussoukro"],
       "verifie": false,
-      "actif": true
+      "actif": true,
+      "badge_fiabilite": null,
+      "date_verification": null,
+      "date_enrollement": "2023-09-21 12:00:00",
+      "created_at": "2023-09-21 12:00:00",
+      "updated_at": "2023-09-21 12:00:00"
     },
     "token": "1|abcdef123456789..."
   }
@@ -2948,6 +2981,96 @@ curl -X GET "http://localhost:8000/api/taches/client/1?page=1&per_page=10"
 
 ---
 
+### 12. Récupérer les réclamations d'une tâche
+
+**Endpoint :** `GET /api/taches/{id}/reclamations`
+
+**Description :** Récupère toutes les réclamations liées à une tâche spécifique, triées par date de création (plus récentes en premier).
+
+#### Paramètres
+
+| Paramètre | Type | Requis | Description |
+|-----------|------|--------|-------------|
+| `id` | integer | ✅ | ID de la tâche |
+
+#### Exemple de requête
+
+```bash
+curl -X GET http://localhost:8000/api/taches/12/reclamations
+```
+
+#### Réponse
+
+```json
+{
+  "success": true,
+  "data": {
+    "tache": {
+      "id": 12,
+      "titre": "Nettoyage de bureaux",
+      "statut": "en_cours"
+    },
+    "reclamations": [
+      {
+        "id": 1,
+        "type_reclamation": "client",
+        "reclamant_id": 5,
+        "tache_id": 12,
+        "objet_reclamation": "Problème avec le service",
+        "description": "Le nettoyage n'a pas été effectué correctement",
+        "statut": "en_attente",
+        "priorite": "haute",
+        "date_creation": "2023-10-18T10:00:00.000000Z",
+        "date_resolution": null,
+        "resolution_notes": null,
+        "created_at": "2023-10-18T10:00:00.000000Z",
+        "updated_at": "2023-10-18T10:00:00.000000Z",
+        "client": {
+          "id": 5,
+          "nom": "Dupont",
+          "prenom": "Marie",
+          "email": "marie.dupont@email.com"
+        },
+        "entreprise": null,
+        "agent": null
+      },
+      {
+        "id": 2,
+        "type_reclamation": "entreprise",
+        "reclamant_id": 3,
+        "tache_id": 12,
+        "objet_reclamation": "Réclamation sur la qualité",
+        "description": "Le client n'est pas satisfait",
+        "statut": "en_cours",
+        "priorite": "moyenne",
+        "date_creation": "2023-10-17T14:30:00.000000Z",
+        "date_resolution": null,
+        "resolution_notes": null,
+        "created_at": "2023-10-17T14:30:00.000000Z",
+        "updated_at": "2023-10-17T14:30:00.000000Z",
+        "client": null,
+        "entreprise": {
+          "id": 3,
+          "nom": "CleanPro",
+          "email": "contact@cleanpro.com"
+        },
+        "agent": null
+      }
+    ],
+    "total": 2
+  }
+}
+```
+
+#### Notes importantes
+
+- Les réclamations sont triées par date de création (plus récentes en premier)
+- Chaque réclamation inclut les informations du réclamant (client, entreprise ou agent) selon le type
+- Si la tâche n'existe pas, une erreur 404 est retournée
+- Si la tâche n'a pas de réclamations, le tableau `reclamations` sera vide
+
+---
+
 ## Services
 
 > **Note importante :** La table `services` a été simplifiée pour s'adapter à tous types d'entreprises avec une structure flexible et évolutive. Les services utilisent un champ JSON `champs_personnalises` qui contient les données spécifiques selon le type de service sélectionné.
@@ -4438,7 +4561,15 @@ curl -X POST http://localhost:8000/api/commentaires \
 
 Le système de paiement utilise **Bamboo Pay** comme passerelle de paiement. Il permet aux clients de payer pour des services, demandes d'agents, abonnements et prestations via mobile money ou autres méthodes de paiement.
 
-**Note importante :** Toutes les API de paiement retournent les données formatées via `PaiementResource`, qui inclut automatiquement les relations chargées (client, entreprise, demande, service) et formate les dates au format `Y-m-d H:i:s`.
+**Note importante :** Toutes les API de paiement retournent les données formatées via `PaiementResource`, qui inclut automatiquement un résumé des relations chargées (client, entreprise, demande avec sa tâche et son agent, service). Le resource retourne uniquement les informations essentielles de chaque relation (pas toutes les données complètes) et formate les dates au format `Y-m-d H:i:s`.
+
+**Structure des relations dans PaiementResource :**
+- **Client** : `id`, `nom`, `prenom`, `email`, `telephone`
+- **Entreprise** : `id`, `nom`, `email`, `telephone`
+- **Demande** : `id`, `titre`, `statut`, `type_demande`, `priorite` + **tache** (si présente) + **agent** (si présent)
+  - **Tache** (dans demande) : `id`, `titre`, `statut`, `priorite`, `ville`
+  - **Agent** (dans demande) : `id`, `nom`, `prenom`, `email`, `telephone`
+- **Service** : `id`, `nom`, `type_service`
 
 #### Workflow de paiement
 
@@ -4490,15 +4621,18 @@ Le système de paiement utilise **Bamboo Pay** comme passerelle de paiement. Il 
 | `methode_paiement` | string | ❌ | Méthode de paiement (sera `null` par défaut, définie après le paiement via webhook) |
 | `description` | string | ❌ | Description du paiement |
 | `demande_id` | integer | ⚠️ | ID de la demande (requis si `type_paiement = demande_agent`) |
-| `service_id` | integer | ⚠️ | ID du service (requis si `type_paiement = service`) |
+| `service_id` | integer | ⚠️ | ID du service (requis si `type_paiement = service`, `abonnement` ou `prestation`) |
 | `entreprise_id` | integer | ❌ | ID de l'entreprise (optionnel) |
+| `recu_paiement` | object (JSON) | ✅ | Reçu de paiement contenant les choix de l'utilisateur (voir section "Structure recu_paiement" ci-dessous) |
 | `payerName` | string | ❌ | Nom du payeur (pour Bamboo Pay) |
 | `phone` | string | ❌ | Téléphone du payeur (pour Bamboo Pay) |
 | `raisonSociale` | string | ❌ | Raison sociale (pour entreprise, Bamboo Pay) |
 
 **Note :** Le `matricule` est généré automatiquement (6 chiffres aléatoires) et n'a pas besoin d'être fourni dans la requête.
 
-#### Exemple de requête (avec client)
+**Important :** Le champ `recu_paiement` est **obligatoire** et doit contenir toutes les informations spécifiques au type de paiement et au type de service. La structure de `recu_paiement` varie selon le type de paiement. Voir la section "Structure du champ recu_paiement" pour plus de détails.
+
+#### Exemple de requête (service - vente_produit)
 
 ```bash
 curl -X POST http://localhost:8000/api/paiements/initier \
@@ -4506,31 +4640,74 @@ curl -X POST http://localhost:8000/api/paiements/initier \
   -H "Authorization: Bearer 1|abcdef123456789..." \
   -d '{
     "client_id": 5,
-    "montant": 50000,
+    "montant": 27000,
     "type_paiement": "service",
     "service_id": 12,
     "entreprise_id": 3,
-    "description": "Paiement pour service de nettoyage",
     "payerName": "Jean Dupont",
-    "phone": "+225 07 12 34 56 78"
+    "phone": "+225 07 12 34 56 78",
+    "recu_paiement": {
+      "type_paiement": "service",
+      "type_service": "vente_produit",
+      "service_id": 12,
+      "quantite_commandee": 5,
+      "prix_unitaire": 5000,
+      "prix_total_ht": 25000,
+      "livraison": {
+        "souhaitee": true,
+        "adresse_livraison": {
+          "rue": "123 Avenue de la Paix",
+          "ville": "Cotonou",
+          "commune": "6e arrondissement",
+          "pays": "Bénin",
+          "coordonnees": {
+            "lat": 6.3654,
+            "lng": 2.4183
+          }
+        },
+        "frais_livraison": 2000,
+        "delai_livraison": 3,
+        "unite_delai": "JOUR"
+      },
+      "total_ttc": 27000,
+      "date_commande": "2025-01-15T10:30:00Z"
+    }
   }'
 ```
 
-#### Exemple de requête (sans client - paiement par entreprise)
+#### Exemple de requête (demande_agent)
 
 ```bash
 curl -X POST http://localhost:8000/api/paiements/initier \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer 1|abcdef123456789..." \
   -d '{
-    "montant": 150000,
+    "montant": 85000,
     "type_paiement": "demande_agent",
     "demande_id": 1,
     "entreprise_id": 3,
-    "description": "Paiement pour demande d\'intervention",
     "payerName": "CleanPro SARL",
     "raisonSociale": "CleanPro SARL",
-    "phone": "+225 01 23 45 67 89"
+    "phone": "+225 01 23 45 67 89",
+    "recu_paiement": {
+      "type_paiement": "demande_agent",
+      "demande_id": 1,
+      "demande": {
+        "titre": "Nettoyage urgent d\'un local commercial",
+        "description": "Nettoyage complet d\'un local de 200m² suite à rénovation",
+        "type_demande": "intervention",
+        "priorite": "urgente",
+        "tache_id": null,
+        "informations_supplementaires": {
+          "surface": 200,
+          "type_local": "commercial",
+          "prestation_requise": "nettoyage_complet"
+        }
+      },
+      "montant_demande": 85000,
+      "total_ttc": 85000,
+      "date_demande": "2025-01-15T13:00:00Z"
+    }
   }'
 ```
 
@@ -4553,9 +4730,33 @@ curl -X POST http://localhost:8000/api/paiements/initier \
       "methode_paiement": null,
       "reference_transaction": "VERYFY-ABC-000001",
       "reference_externe": null,
-      "description": "Paiement pour service de nettoyage",
       "date_paiement": null,
-      "recu_paiement": null,
+      "recu_paiement": {
+        "type_paiement": "service",
+        "type_service": "vente_produit",
+        "service_id": 12,
+        "quantite_commandee": 5,
+        "prix_unitaire": 5000,
+        "prix_total_ht": 25000,
+        "livraison": {
+          "souhaitee": true,
+          "adresse_livraison": {
+            "rue": "123 Avenue de la Paix",
+            "ville": "Cotonou",
+            "commune": "6e arrondissement",
+            "pays": "Bénin",
+            "coordonnees": {
+              "lat": 6.3654,
+              "lng": 2.4183
+            }
+          },
+          "frais_livraison": 2000,
+          "delai_livraison": 3,
+          "unite_delai": "JOUR"
+        },
+        "total_ttc": 27000,
+        "date_commande": "2025-01-15T10:30:00Z"
+      },
       "reponse_callback": null,
       "created_at": "2025-01-15 10:00:00",
       "updated_at": "2025-01-15 10:00:00",
@@ -4590,11 +4791,12 @@ curl -X POST http://localhost:8000/api/paiements/initier \
 - **Référence transaction** : Une référence unique (`reference_transaction`) est générée automatiquement pour chaque paiement
 - **Matricule** : Un matricule aléatoire de 6 chiffres est généré automatiquement pour chaque paiement (pas besoin de le fournir)
 - **Méthode de paiement** : `methode_paiement` est `null` par défaut et sera définie après le paiement via le webhook de Bamboo Pay
-- **Reçu paiement** : `recu_paiement` est `null` par défaut lors de la création
+- **Reçu paiement** : `recu_paiement` est **obligatoire** et doit contenir toutes les informations spécifiques au type de paiement (voir section "Structure du champ recu_paiement")
 - **Client optionnel** : `client_id` est optionnel, une entreprise peut effectuer un paiement sans client
 - **Redirection** : L'application frontend doit rediriger l'utilisateur vers `redirect_url` pour effectuer le paiement
 - **Statut initial** : Le paiement est créé avec le statut `en_attente`
-- **Validation** : Si `type_paiement = demande_agent`, `demande_id` est requis. Si `type_paiement = service`, `service_id` est requis
+- **Validation** : Si `type_paiement = demande_agent`, `demande_id` est requis. Si `type_paiement = service`, `abonnement` ou `prestation`, `service_id` est requis
+- **Cohérence** : Le `total_ttc` dans `recu_paiement` doit correspondre exactement au `montant` du paiement
 
 ---
 
@@ -4747,8 +4949,7 @@ GET /api/bamboopay/return?reference=VERYFY-2025-01-15-123456&status=completed
     "service": {
       "id": 12,
       "nom": "Nettoyage maison premium",
-      "categorie": "prestation_service",
-      "description": "Service de nettoyage complet"
+      "type_service": "prestation_service"
     },
     "demande": null
   },
@@ -4921,8 +5122,7 @@ Si le paiement n'a pas encore de `reference_externe` (pas encore de webhook reç
     "service": {
       "id": 12,
       "nom": "Nettoyage maison premium",
-      "categorie": "prestation_service",
-      "description": "Service de nettoyage complet"
+      "type_service": "prestation_service"
     },
     "demande": null
   }
@@ -5134,8 +5334,7 @@ curl -X GET http://localhost:8000/api/paiements/1 \
     "service": {
       "id": 12,
       "nom": "Nettoyage maison premium",
-      "categorie": "prestation_service",
-      "description": "Service de nettoyage complet"
+      "type_service": "prestation_service"
     },
     "demande": null
   }
@@ -5161,6 +5360,16 @@ curl -X GET http://localhost:8000/api/paiements/1 \
 #### Body (JSON)
 
 Tous les champs sont optionnels (utiliser `sometimes`).
+
+| Paramètre | Type | Requis | Description |
+|-----------|------|--------|-------------|
+| `montant` | decimal | ❌ | Montant du paiement |
+| `statut` | string | ❌ | Statut du paiement |
+| `methode_paiement` | string | ❌ | Méthode de paiement |
+| `recu_paiement` | object (JSON) | ❌ | Reçu de paiement (sera validé si fourni, voir section "Structure du champ recu_paiement") |
+| `reponse_callback` | object (JSON) | ❌ | Réponse du callback/webhook |
+
+**Note :** Si `recu_paiement` est fourni lors de la mise à jour, il sera validé selon les mêmes règles que lors de la création. Le `total_ttc` dans `recu_paiement` doit correspondre au `montant` du paiement (même si le montant est aussi mis à jour).
 
 ---
 
@@ -5426,13 +5635,356 @@ Tous les champs sont optionnels (utiliser `sometimes`).
 
 ---
 
+### Structure du champ `recu_paiement`
+
+Le champ `recu_paiement` est **obligatoire** lors de la création d'un paiement et contient tous les choix et informations spécifiques que l'utilisateur a sélectionnés lors du paiement. La structure varie selon le type de paiement et, si applicable, le type de service.
+
+#### Règles générales
+
+1. **Obligatoire** : Le champ `recu_paiement` doit toujours être fourni lors de la création d'un paiement
+2. **Cohérence** : Le champ `total_ttc` dans `recu_paiement` doit correspondre exactement au `montant` du paiement
+3. **Type cohérent** : Le `type_paiement` dans `recu_paiement` doit correspondre au `type_paiement` du paiement
+4. **IDs cohérents** : Les IDs (`service_id`, `demande_id`) dans `recu_paiement` doivent correspondre aux IDs du paiement
+
+---
+
+#### 1. Type : `service` + Service Type : `vente_produit`
+
+**Structure JSON :**
+
+```json
+{
+  "type_paiement": "service",
+  "type_service": "vente_produit",
+  "service_id": 123,
+  "quantite_commandee": 5,
+  "prix_unitaire": 5000,
+  "prix_total_ht": 25000,
+  "livraison": {
+    "souhaitee": true,
+    "adresse_livraison": {
+      "rue": "123 Avenue de la Paix",
+      "ville": "Cotonou",
+      "commune": "6e arrondissement",
+      "pays": "Bénin",
+      "coordonnees": {
+        "lat": 6.3654,
+        "lng": 2.4183
+      }
+    },
+    "frais_livraison": 2000,
+    "delai_livraison": 3,
+    "unite_delai": "JOUR"
+  },
+  "total_ttc": 27000,
+  "date_commande": "2025-01-15T10:30:00Z"
+}
+```
+
+**Champs obligatoires :**
+- `type_paiement` : `"service"`
+- `type_service` : `"vente_produit"`
+- `service_id` : ID du service acheté
+- `quantite_commandee` : Quantité commandée (integer > 0, ≤ quantité disponible du service)
+- `prix_unitaire` : Prix unitaire au moment du paiement
+- `prix_total_ht` : Prix total hors livraison (quantité × prix_unitaire)
+- `livraison.souhaitee` : Boolean indiquant si livraison souhaitée
+- `livraison.adresse_livraison` : Obligatoire si `livraison.souhaitee = true`
+- `livraison.frais_livraison` : Obligatoire si `livraison.souhaitee = true`
+- `livraison.delai_livraison` : Obligatoire si `livraison.souhaitee = true`
+- `livraison.unite_delai` : `"HEURES"`, `"JOUR"`, `"MOIS"`, `"ANNEE"` ou `"MINUTES"` (obligatoire si livraison)
+- `total_ttc` : Total toutes taxes comprises (HT + frais livraison)
+- `date_commande` : Date au format ISO 8601
+
+**Exemple sans livraison :**
+
+```json
+{
+  "type_paiement": "service",
+  "type_service": "vente_produit",
+  "service_id": 123,
+  "quantite_commandee": 2,
+  "prix_unitaire": 5000,
+  "prix_total_ht": 10000,
+  "livraison": {
+    "souhaitee": false
+  },
+  "total_ttc": 10000,
+  "date_commande": "2025-01-15T10:30:00Z"
+}
+```
+
+---
+
+#### 2. Type : `service` + Service Type : `prise_rdv`
+
+**Structure JSON :**
+
+```json
+{
+  "type_paiement": "service",
+  "type_service": "prise_rdv",
+  "service_id": 456,
+  "rendez_vous": {
+    "date": "2025-01-20",
+    "heure_debut": "14:00",
+    "heure_fin": "15:00",
+    "duree_minutes": 60,
+    "location": {
+      "type": "domicile",
+      "adresse": {
+        "rue": "456 Boulevard de la République",
+        "ville": "Cotonou",
+        "commune": "5e arrondissement",
+        "pays": "Bénin",
+        "coordonnees": {
+          "lat": 6.3700,
+          "lng": 2.4200
+        }
+      }
+    },
+    "frais_deplacement": 5000
+  },
+  "prix_rdv": 15000,
+  "total_ttc": 20000,
+  "date_reservation": "2025-01-15T11:00:00Z"
+}
+```
+
+**Champs obligatoires :**
+- `type_paiement` : `"service"`
+- `type_service` : `"prise_rdv"`
+- `service_id` : ID du service
+- `rendez_vous.date` : Date au format YYYY-MM-DD (date future)
+- `rendez_vous.heure_debut` : Heure au format HH:mm
+- `rendez_vous.heure_fin` : Heure au format HH:mm (après heure_debut)
+- `rendez_vous.duree_minutes` : Durée en minutes (integer > 0)
+- `rendez_vous.location.type` : `"bureau"`, `"domicile"` ou `"les_deux"`
+- `rendez_vous.location.adresse` : Obligatoire si `location.type = "domicile"`
+- `rendez_vous.frais_deplacement` : Obligatoire si `location.type = "domicile"` et frais applicables
+- `prix_rdv` : Prix du rendez-vous (hors frais déplacement)
+- `total_ttc` : Total à payer (prix_rdv + frais_deplacement)
+- `date_reservation` : Date au format ISO 8601
+
+**Exemple rendez-vous au bureau :**
+
+```json
+{
+  "type_paiement": "service",
+  "type_service": "prise_rdv",
+  "service_id": 456,
+  "rendez_vous": {
+    "date": "2025-01-20",
+    "heure_debut": "09:00",
+    "heure_fin": "10:00",
+    "duree_minutes": 60,
+    "location": {
+      "type": "bureau"
+    }
+  },
+  "prix_rdv": 15000,
+  "total_ttc": 15000,
+  "date_reservation": "2025-01-15T11:00:00Z"
+}
+```
+
+---
+
+#### 3. Type : `service` + Service Type : `prestation_service`
+
+**Structure JSON (forfait) :**
+
+```json
+{
+  "type_paiement": "service",
+  "type_service": "prestation_service",
+  "service_id": 789,
+  "details_prestation": {
+    "unite_prix": "forfait",
+    "quantite": 1,
+    "prix_base": 50000,
+    "options_supplementaires": [
+      {
+        "nom": "Désinfection",
+        "prix": 10000
+      },
+      {
+        "nom": "Nettoyage vitres",
+        "prix": 8000
+      }
+    ]
+  },
+  "intervention": {
+    "date_prestation": "2025-01-22",
+    "heure_debut": "08:00",
+    "heure_fin": "12:00",
+    "adresse_intervention": {
+      "rue": "789 Rue du Commerce",
+      "ville": "Calavi",
+      "commune": "Abomey-Calavi",
+      "pays": "Bénin",
+      "coordonnees": {
+        "lat": 6.4500,
+        "lng": 2.3500
+      }
+    }
+  },
+  "prix_base": 50000,
+  "prix_options": 18000,
+  "prix_total_ht": 68000,
+  "total_ttc": 68000,
+  "date_commande": "2025-01-15T12:00:00Z"
+}
+```
+
+**Structure JSON (par m²) :**
+
+```json
+{
+  "type_paiement": "service",
+  "type_service": "prestation_service",
+  "service_id": 790,
+  "details_prestation": {
+    "unite_prix": "par_m2",
+    "surface_m2": 150,
+    "prix_par_m2": 1500,
+    "prix_base": 225000,
+    "options_supplementaires": []
+  },
+  "intervention": {
+    "date_prestation": "2025-01-25",
+    "adresse_intervention": {
+      "rue": "100 Avenue de la Victoire",
+      "ville": "Porto-Novo",
+      "commune": "Porto-Novo",
+      "pays": "Bénin",
+      "coordonnees": {
+        "lat": 6.4969,
+        "lng": 2.6284
+      }
+    }
+  },
+  "prix_base": 225000,
+  "prix_options": 0,
+  "prix_total_ht": 225000,
+  "total_ttc": 225000,
+  "date_commande": "2025-01-15T12:30:00Z"
+}
+```
+
+**Champs obligatoires :**
+- `type_paiement` : `"service"`
+- `type_service` : `"prestation_service"`
+- `service_id` : ID du service
+- `details_prestation.unite_prix` : `"forfait"`, `"par_heure"`, `"par_m2"` ou `"par_unite"`
+- `details_prestation.quantite` : Quantité selon l'unité (obligatoire pour forfait, par_heure, par_unite)
+- `details_prestation.surface_m2` : Obligatoire si `unite_prix = "par_m2"`
+- `details_prestation.prix_unitaire` : Obligatoire si `unite_prix != "forfait"`
+- `details_prestation.prix_base` : Obligatoire si `unite_prix = "forfait"`
+- `details_prestation.options_supplementaires` : Array d'options (peut être vide)
+- `intervention.date_prestation` : Date au format YYYY-MM-DD
+- `intervention.adresse_intervention` : Adresse complète (obligatoire)
+- `prix_base` : Prix de base de la prestation
+- `prix_options` : Total des options supplémentaires
+- `prix_total_ht` : Prix total hors taxes (base + options)
+- `total_ttc` : Total toutes taxes comprises
+- `date_commande` : Date au format ISO 8601
+
+---
+
+#### 4. Type : `demande_agent`
+
+**Structure JSON :**
+
+```json
+{
+  "type_paiement": "demande_agent",
+  "demande_id": 42,
+  "demande": {
+    "titre": "Nettoyage urgent d'un local commercial",
+    "description": "Nettoyage complet d'un local de 200m² suite à rénovation",
+    "type_demande": "intervention",
+    "priorite": "urgente",
+    "tache_id": null,
+    "informations_supplementaires": {
+      "surface": 200,
+      "type_local": "commercial",
+      "prestation_requise": "nettoyage_complet"
+    }
+  },
+  "montant_demande": 85000,
+  "total_ttc": 85000,
+  "date_demande": "2025-01-15T13:00:00Z"
+}
+```
+
+**Champs obligatoires :**
+- `type_paiement` : `"demande_agent"`
+- `demande_id` : ID de la demande liée
+- `demande.titre` : Titre de la demande
+- `demande.description` : Description complète
+- `demande.type_demande` : Type de demande
+- `demande.priorite` : `"basse"`, `"normale"`, `"haute"` ou `"urgente"`
+- `demande.tache_id` : ID de la tâche si liée (nullable)
+- `demande.informations_supplementaires` : Object avec informations supplémentaires
+- `montant_demande` : Montant convenu pour la demande
+- `total_ttc` : Total à payer (doit être égal à montant_demande)
+- `date_demande` : Date au format ISO 8601
+
+---
+
+#### 5. Type : `abonnement`
+
+**Structure JSON :**
+
+```json
+{
+  "type_paiement": "abonnement",
+  "service_id": 999,
+  "abonnement": {
+    "type": "mensuel",
+    "duree_mois": 3,
+    "prix_mensuel": 30000,
+    "date_debut": "2025-02-01",
+    "date_fin": "2025-04-30",
+    "engagement_minimum": true,
+    "frequence_prestation": "mensuelle"
+  },
+  "prix_total_abonnement": 90000,
+  "total_ttc": 90000,
+  "date_souscription": "2025-01-15T14:00:00Z"
+}
+```
+
+**Champs obligatoires :**
+- `type_paiement` : `"abonnement"`
+- `service_id` : ID du service souscrit
+- `abonnement.type` : `"hebdomadaire"`, `"bi-hebdomadaire"` ou `"mensuel"`
+- `abonnement.duree_mois` : Durée en mois (integer ≥ 1)
+- `abonnement.prix_mensuel` : Prix mensuel
+- `abonnement.date_debut` : Date de début (YYYY-MM-DD)
+- `abonnement.date_fin` : Date de fin (YYYY-MM-DD, après date_debut)
+- `abonnement.engagement_minimum` : Boolean
+- `abonnement.frequence_prestation` : Fréquence des prestations
+- `prix_total_abonnement` : Prix total (prix_mensuel × duree_mois)
+- `total_ttc` : Total à payer (doit être égal à prix_total_abonnement)
+- `date_souscription` : Date au format ISO 8601
+
+---
+
+#### 6. Type : `prestation`
+
+Le type `prestation` utilise la même structure que `service` + `prestation_service` (voir section 3 ci-dessus), avec `type_paiement = "prestation"` au lieu de `"service"`.
+
+---
+
 ### Champs de la table paiements
 
 | Champ | Type | Description |
 |-------|------|-------------|
 | `reference_transaction` | string | Référence unique Veryfy (générée automatiquement) |
 | `reference_externe` | string | Référence Bamboo Pay (reçue via webhook) |
-| `recu_paiement` | JSON | Données complètes du reçu de paiement (stocké après webhook) |
+| `recu_paiement` | JSON | **Obligatoire** - Reçu de paiement contenant les choix de l'utilisateur selon le type de paiement (voir section "Structure du champ recu_paiement" ci-dessus) |
 | `reponse_callback` | JSON | Réponse complète du callback/webhook (stocké après webhook) |
 
 ---
@@ -5509,17 +6061,35 @@ Toutes les erreurs retournent une réponse JSON avec la structure suivante :
 
 ## Demandes
 
+### Vue d'ensemble
+
+Le système de demandes permet aux clients et entreprises de faire des demandes d'agents, de support ou d'intervention. Les demandes peuvent être liées à des tâches existantes via le champ `tache_id` (nullable), permettant de faire des demandes d'aide sur une tâche spécifique ou des demandes indépendantes.
+
+**Relations importantes :**
+- Une demande peut être créée par un **client** OU une **entreprise** (au moins l'un des deux requis)
+- Une demande peut être liée à une **tâche existante** via `tache_id` (nullable)
+- Une demande peut avoir un **agent affecté** pour le suivi
+- Une demande peut être **payée** et permettre la création d'une tâche à partir de celle-ci
+
 #### Lister les demandes
 **Endpoint :** `GET /api/demandes`
 
-**Description :** Récupère toutes les demandes (actives et inactives) avec leurs relations (client, entreprise, agent, paiement). Aucun filtre sur le statut `actif` n'est appliqué pour permettre à l'interface admin de voir l'ensemble des demandes.
+**Description :** Récupère toutes les demandes (actives et inactives) avec leurs relations (client, entreprise, agent, paiement, tâche). Aucun filtre sur le statut `actif` n'est appliqué pour permettre à l'interface admin de voir l'ensemble des demandes.
+
+**Relations incluses :**
+- `client` : Informations du client (si présent)
+- `entreprise` : Informations de l'entreprise (si présente)
+- `tache` : Informations de la tâche liée (si présente)
+- `agent` : Informations de l'agent affecté (si présent)
+- `paiement` : Informations du paiement associé (si présent)
 
 #### Créer une demande
 **Endpoint :** `POST /api/demandes`
 
 **Paramètres :**
-- `client_id` (requis) : ID du client
-- `entreprise_id` (optionnel) : ID de l'entreprise
+- `client_id` (optionnel, nullable) : ID du client (les demandes peuvent être créées par un client OU une entreprise)
+- `entreprise_id` (optionnel, nullable) : ID de l'entreprise (les demandes peuvent être créées par un client OU une entreprise)
+- `tache_id` (optionnel, nullable) : ID de la tâche liée (si la demande concerne une tâche existante)
 - `titre` (requis) : Titre de la demande
 - `description` (requis) : Description de la demande
 - `type_demande` (requis) : Type de demande (`enrollement`, `support`, `intervention`)
@@ -5528,11 +6098,18 @@ Toutes les erreurs retournent une réponse JSON avec la structure suivante :
 - `agent_id` (optionnel) : ID de l'agent assigné
 - `prix_fixe` (optionnel) : Prix fixé par l'agent
 
+**Note importante :** Une demande peut être créée par un client OU une entreprise. Au moins l'un des deux (`client_id` ou `entreprise_id`) doit être présent. Le champ `tache_id` permet de lier une demande à une tâche existante (utile pour les demandes d'aide sur une tâche spécifique).
+
 #### Détails d'une demande
 **Endpoint :** `GET /api/demandes/{id}`
 
 #### Modifier une demande
 **Endpoint :** `PUT /api/demandes/{id}`
+
+**Paramètres (optionnels) :**
+- `titre`, `description`, `type_demande`, `statut`, `priorite`, `prix_fixe`
+- `tache_id` (optionnel, nullable) : ID de la tâche liée
+- `agent_id` (optionnel) : ID de l'agent assigné
 
 #### Supprimer une demande
 **Endpoint :** `DELETE /api/demandes/{id}`
@@ -5542,6 +6119,84 @@ Toutes les erreurs retournent une réponse JSON avec la structure suivante :
 
 #### Marquer comme terminée
 **Endpoint :** `PATCH /api/demandes/{id}/complete`
+
+#### Créer une tâche à partir d'une demande payée
+**Endpoint :** `POST /api/demandes/{id}/create-tache`
+
+**Description :** Crée une tâche à partir d'une demande payée. Cette fonctionnalité permet à l'interface admin ou entreprise de créer une tâche une fois qu'une demande a été payée et qu'un agent a été affecté.
+
+**Conditions requises :**
+- La demande doit avoir le statut `payee` (payée)
+- Un agent doit être affecté à la demande (`agent_id` non null)
+- La demande ne doit pas déjà avoir de tâche associée (`tache_id` null)
+- Au moins un client ou une entreprise doit être présent
+
+**Authentification :** Non spécifiée (à définir selon vos besoins)
+
+##### Réponse
+
+```json
+{
+  "success": true,
+  "message": "Tâche créée à partir de la demande avec succès",
+  "data": {
+    "tache": {
+      "id": 15,
+      "entreprise_id": 5,
+      "client_id": 10,
+      "titre": "Nettoyage de bureaux",
+      "description": "Nettoyage complet des bureaux\n\n[Créée à partir de la demande #8]",
+      "statut": "en_attente",
+      "priorite": "normale",
+      "ville": "Abidjan",
+      "created_at": "2023-10-20T10:00:00.000000Z",
+      "entreprise": { ... },
+      "client": { ... },
+      "agents": [
+        {
+          "id": 3,
+          "nom": "Agent",
+          "prenom": "Veryfy",
+          "email": "agent@veryfy.com",
+          "telephone": "+225 07 12 34 56 78",
+          "poste": "Agent commercial"
+        }
+      ]
+    },
+    "demande": {
+      "id": 8,
+      "tache_id": 15,
+      "client_id": 10,
+      "entreprise_id": 5,
+      "agent_id": 3,
+      "titre": "Nettoyage de bureaux",
+      "statut": "payee",
+      "tache": {
+        "id": 15,
+        "titre": "Nettoyage de bureaux",
+        "description": "Nettoyage complet des bureaux\n\n[Créée à partir de la demande #8]",
+        "statut": "en_attente"
+      },
+      ...
+    }
+  }
+}
+```
+
+**Comportement :**
+- La tâche est créée avec les données de la demande (titre, description, client_id, entreprise_id)
+- Une note est ajoutée dans la description de la tâche indiquant qu'elle provient de la demande
+- L'agent de la demande est automatiquement affecté à la tâche
+- La priorité de la demande est mappée vers la priorité de la tâche (normale, haute, urgente, basse)
+- La ville est récupérée depuis le client ou l'entreprise si disponible
+- La demande est mise à jour pour lier la tâche créée (`tache_id`)
+
+**Codes d'erreur :**
+- `400` : La demande n'est pas payée
+- `400` : Aucun agent n'est affecté à la demande
+- `400` : La demande a déjà une tâche associée
+- `400` : La demande n'a ni client ni entreprise
+- `404` : Demande non trouvée
 
 #### Demandes d'un client
 **Endpoint :** `GET /api/demandes/client/{clientId}`
@@ -6454,6 +7109,8 @@ Les documents d'une entreprise sont automatiquement inclus dans la réponse des 
 
 Le système de réclamations permet aux clients, entreprises et agents de faire des réclamations sur la plateforme. Les administrateurs peuvent gérer et suivre ces réclamations avec des statuts et priorités.
 
+> **Note importante :** Les réclamations peuvent être liées à une tâche spécifique via le champ `tache_id` (nullable). Cela permet de tracer les réclamations directement liées à une intervention ou une tâche particulière. Une tâche peut avoir plusieurs réclamations associées.
+
 #### Types de réclamations supportés
 
 | Type | Description |
@@ -6498,6 +7155,7 @@ Le système de réclamations permet aux clients, entreprises et agents de faire 
 | `priorite` | string | Filtrer par priorité (faible, moyenne, haute, critique) |
 | `type_reclamation` | string | Filtrer par type (client, entreprise, agent) |
 | `reclamant_id` | integer | Filtrer par ID du réclamant |
+| `tache_id` | integer | Filtrer par ID de la tâche liée |
 | `sort_by` | string | Champ de tri (défaut: date_creation) |
 | `sort_order` | string | Ordre de tri (asc, desc - défaut: desc) |
 
@@ -6526,6 +7184,7 @@ curl -X GET "http://localhost:8000/api/reclamations?type_reclamation=client"
         "id": 1,
         "type_reclamation": "client",
         "reclamant_id": 5,
+        "tache_id": 12,
         "objet_reclamation": "Problème avec un service",
         "description": "Le service n'a pas été effectué selon les spécifications",
         "statut": "en_attente",
@@ -6542,7 +7201,23 @@ curl -X GET "http://localhost:8000/api/reclamations?type_reclamation=client"
           "email": "marie.dupont@email.com"
         },
         "entreprise": null,
-        "agent": null
+        "agent": null,
+        "tache": {
+          "id": 12,
+          "titre": "Nettoyage de bureaux",
+          "statut": "en_cours",
+          "entreprise": {
+            "id": 1,
+            "nom": "Mon Entreprise SARL",
+            "email": "contact@monentreprise.com"
+          },
+          "client": {
+            "id": 5,
+            "nom": "Dupont",
+            "prenom": "Marie",
+            "email": "marie.dupont@email.com"
+          }
+        }
       }
     ],
     "first_page_url": "http://localhost:8000/api/reclamations?page=1",
@@ -6576,6 +7251,7 @@ curl -X GET "http://localhost:8000/api/reclamations?type_reclamation=client"
 |-----------|------|--------|-------------|
 | `type_reclamation` | string | ✅ | Type de réclamant (client, entreprise, agent) |
 | `reclamant_id` | integer | ✅ | ID du réclamant selon le type |
+| `tache_id` | integer | ❌ | ID de la tâche liée à la réclamation (nullable) |
 | `objet_reclamation` | string | ✅ | Objet de la réclamation (max 255 caractères) |
 | `description` | string | ✅ | Description détaillée de la réclamation |
 | `priorite` | string | ❌ | Priorité (faible, moyenne, haute, critique - défaut: moyenne) |
@@ -6604,6 +7280,7 @@ curl -X POST http://localhost:8000/api/reclamations \
     "id": 1,
     "type_reclamation": "client",
     "reclamant_id": 5,
+    "tache_id": 12,
     "objet_reclamation": "Problème avec un service",
     "description": "Le service n'a pas été effectué selon les spécifications convenues",
     "statut": "en_attente",
@@ -6620,7 +7297,23 @@ curl -X POST http://localhost:8000/api/reclamations \
       "email": "marie.dupont@email.com"
     },
     "entreprise": null,
-    "agent": null
+    "agent": null,
+    "tache": {
+      "id": 12,
+      "titre": "Nettoyage de bureaux",
+      "statut": "en_cours",
+      "entreprise": {
+        "id": 1,
+        "nom": "Mon Entreprise SARL",
+        "email": "contact@monentreprise.com"
+      },
+      "client": {
+        "id": 5,
+        "nom": "Dupont",
+        "prenom": "Marie",
+        "email": "marie.dupont@email.com"
+      }
+    }
   }
 }
 ```
@@ -6654,6 +7347,7 @@ curl -X GET http://localhost:8000/api/reclamations/1
     "id": 1,
     "type_reclamation": "client",
     "reclamant_id": 5,
+    "tache_id": 12,
     "objet_reclamation": "Problème avec un service",
     "description": "Le service n'a pas été effectué selon les spécifications convenues",
     "statut": "en_attente",
@@ -6671,7 +7365,23 @@ curl -X GET http://localhost:8000/api/reclamations/1
       "telephone": "+225 07 12 34 56 78"
     },
     "entreprise": null,
-    "agent": null
+    "agent": null,
+    "tache": {
+      "id": 12,
+      "titre": "Nettoyage de bureaux",
+      "statut": "en_cours",
+      "entreprise": {
+        "id": 1,
+        "nom": "Mon Entreprise SARL",
+        "email": "contact@monentreprise.com"
+      },
+      "client": {
+        "id": 5,
+        "nom": "Dupont",
+        "prenom": "Marie",
+        "email": "marie.dupont@email.com"
+      }
+    }
   }
 }
 ```
@@ -6696,6 +7406,7 @@ curl -X GET http://localhost:8000/api/reclamations/1
 |-----------|------|--------|-------------|
 | `statut` | string | ❌ | Nouveau statut (en_attente, en_cours, resolue, rejetee) |
 | `priorite` | string | ❌ | Nouvelle priorité (faible, moyenne, haute, critique) |
+| `tache_id` | integer | ❌ | ID de la tâche liée à la réclamation (nullable) |
 | `resolution_notes` | string | ❌ | Notes de résolution |
 
 #### Exemple de requête
@@ -6720,6 +7431,7 @@ curl -X PUT http://localhost:8000/api/reclamations/1 \
     "id": 1,
     "type_reclamation": "client",
     "reclamant_id": 5,
+    "tache_id": 12,
     "objet_reclamation": "Problème avec un service",
     "description": "Le service n'a pas été effectué selon les spécifications convenues",
     "statut": "en_cours",
@@ -6736,7 +7448,23 @@ curl -X PUT http://localhost:8000/api/reclamations/1 \
       "email": "marie.dupont@email.com"
     },
     "entreprise": null,
-    "agent": null
+    "agent": null,
+    "tache": {
+      "id": 12,
+      "titre": "Nettoyage de bureaux",
+      "statut": "en_cours",
+      "entreprise": {
+        "id": 1,
+        "nom": "Mon Entreprise SARL",
+        "email": "contact@monentreprise.com"
+      },
+      "client": {
+        "id": 5,
+        "nom": "Dupont",
+        "prenom": "Marie",
+        "email": "marie.dupont@email.com"
+      }
+    }
   }
 }
 ```
@@ -6843,9 +7571,17 @@ Les réclamations utilisent des relations polymorphes pour lier le réclamant :
 - `type_reclamation` : Type du réclamant (client, entreprise, agent)
 - `reclamant_id` : ID du réclamant dans sa table respective
 
+#### Relation avec les tâches
+
+Les réclamations peuvent être liées à une tâche spécifique :
+- `tache_id` : ID de la tâche liée (nullable)
+- Une tâche peut avoir plusieurs réclamations associées
+- Une réclamation peut être liée à une seule tâche (ou aucune)
+- La relation `tache` est automatiquement chargée dans les réponses avec les informations de base de l'entreprise et du client associés
+
 #### Filtrage et tri
 
-- **Filtrage** : Par statut, priorité, type et réclamant
+- **Filtrage** : Par statut, priorité, type, réclamant et tâche (`tache_id`)
 - **Tri** : Par date de création, statut, priorité
 - **Pagination** : Support complet avec métadonnées
 

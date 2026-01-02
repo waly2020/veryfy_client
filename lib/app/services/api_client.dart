@@ -48,8 +48,19 @@ class ApiClient {
   }) async {
     final uri = _buildUri(path, queryParameters);
     final mergedHeaders = await _mergeHeaders(headers);
+    
+    // Ajouter un paramètre de cache-busting pour forcer le rafraîchissement
+    final cacheBustingParams = {
+      ...?queryParameters,
+      '_t': DateTime.now().millisecondsSinceEpoch.toString(),
+    };
+    final finalUri = uri.replace(queryParameters: cacheBustingParams);
+    
+    debugPrint('[ApiClient] GET $path');
+    debugPrint('[ApiClient] URI final: $finalUri');
+    
     final response = await _httpClient.get(
-      uri,
+      finalUri,
       headers: mergedHeaders,
     );
 

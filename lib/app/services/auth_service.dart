@@ -65,6 +65,7 @@ class AuthService {
     String? ville,
     String? dateNaissance,
     int? agentId,
+    int? entrepriseId,
   }) async {
     final response = await _apiClient.post(
       '/auth/clients/register',
@@ -80,6 +81,7 @@ class AuthService {
         if (ville != null && ville.isNotEmpty) 'ville': ville,
         if (dateNaissance != null && dateNaissance.isNotEmpty) 'date_naissance': dateNaissance,
         if (agentId != null) 'agent_id': agentId,
+        if (entrepriseId != null) 'entreprise_id': entrepriseId,
       },
     );
 

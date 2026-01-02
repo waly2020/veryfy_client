@@ -283,8 +283,8 @@ class _RegisterPageState extends State<RegisterPage> {
             if (value == null || value.isEmpty) {
               return 'Veuillez saisir votre mot de passe';
             }
-            if (value.length < 6) {
-              return 'Le mot de passe doit contenir au moins 6 caractères';
+            if (value.length < 8) {
+              return 'Le mot de passe doit contenir au moins 8 caractères';
             }
             return null;
           },

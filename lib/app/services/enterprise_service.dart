@@ -115,6 +115,37 @@ class EnterpriseService {
 
     return const [];
   }
+
+  /// Récupère l'entreprise avec ses services en un seul appel.
+  /// Retourne un Map contenant 'entreprise' et 'services'.
+  Future<Map<String, dynamic>> fetchEnterpriseWithServices(int id) async {
+    final response = await _apiClient.get('/services/entreprise/$id');
+
+    if (response['success'] != true) {
+      final message = response['message'] ?? "Impossible de récupérer l'entreprise et ses services";
+      throw ApiException(message: message, statusCode: 400, body: response);
+    }
+
+    final data = response['data'] as Map<String, dynamic>? ?? {};
+    
+    // Extraire l'entreprise
+    final entreprise = data['entreprise'] as Map<String, dynamic>? ?? {};
+    
+    // Extraire les services
+    final servicesData = data['services'] as Map<String, dynamic>?;
+    final servicesList = servicesData?['data'] as List? ?? [];
+    final services = servicesList
+        .whereType<dynamic>()
+        .map<Map<String, dynamic>>((item) => item is Map<String, dynamic>
+            ? item
+            : Map<String, dynamic>.from((item as Map).cast()))
+        .toList();
+    
+    return {
+      'entreprise': entreprise,
+      'services': services,
+    };
+  }
 }
 
 

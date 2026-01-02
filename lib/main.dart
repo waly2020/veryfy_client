@@ -16,7 +16,7 @@ class VeryfyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'VERYFY Client',
+      title: 'veryfy',
       theme: AppTheme.lightTheme,
       home: const SessionGate(),
       debugShowCheckedModeBanner: false,

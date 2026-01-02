@@ -6,6 +6,8 @@ import '../../components/forms/create_request_dialog.dart';
 import '../../services/request_service.dart';
 import '../../services/session_manager.dart';
 import '../../services/api_client.dart';
+import '../../services/payment_service.dart';
+import '../../pages/payment/payment_webview_page.dart';
 import '../../styles/colors.dart';
 import '../../styles/text_styles.dart';
 import '../../styles/dimensions.dart';
@@ -25,6 +27,7 @@ class _RequestsPageState extends State<RequestsPage> {
   final List<String> _types = ['Tous les types', 'Enrôlement', 'Support', 'Intervention'];
 
   final RequestService _requestService = RequestService();
+  final PaymentService _paymentService = PaymentService();
 
   List<Map<String, dynamic>> _requests = [];
   bool _isLoading = true;
@@ -614,9 +617,216 @@ class _RequestsPageState extends State<RequestsPage> {
               ],
             ),
           ],
+          // Bouton Payer (si agent et prix_fixe sont présents et statut n'est pas payee)
+          if (_canPayRequest(request)) ...[
+            const SizedBox(height: AppDimensions.spacingS),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () => _handlePayRequest(request),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.veryfyBlue,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+                  ),
+                ),
+                child: Text(
+                  'Payer ${_formatPrice(request['prix_fixe'])}',
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
+  }
+
+  bool _canPayRequest(Map<String, dynamic> request) {
+    final statut = (request['statut'] ?? '').toString().toLowerCase();
+    final hasAgent = request['agent_id'] != null || request['agent'] != null;
+    final hasPrix = request['prix_fixe'] != null;
+    final isNotPayee = statut != 'payee';
+    
+    return hasAgent && hasPrix && isNotPayee;
+  }
+
+  String _formatPrice(dynamic prix) {
+    if (prix == null) return '';
+    if (prix is num) {
+      return '${prix.toStringAsFixed(0)} FCFA';
+    }
+    if (prix is String) {
+      try {
+        final numValue = num.parse(prix);
+        return '${numValue.toStringAsFixed(0)} FCFA';
+      } catch (_) {
+        return '$prix FCFA';
+      }
+    }
+    return '$prix FCFA';
+  }
+
+  Future<void> _handlePayRequest(Map<String, dynamic> request) async {
+    debugPrint('[RequestsPage] _handlePayRequest appelé');
+    
+    final demandeId = request['id'] as int?;
+    final prixFixe = request['prix_fixe'];
+    
+    if (demandeId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Informations de demande invalides'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+
+    num? montant;
+    if (prixFixe is num) {
+      montant = prixFixe;
+    } else if (prixFixe is String) {
+      montant = num.tryParse(prixFixe);
+    }
+
+    if (montant == null || montant <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Le montant de la demande est invalide'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+
+    // Récupérer les informations du client connecté
+    final user = await SessionManager.getUser();
+    final clientId = user?['id'] as int?;
+    
+    if (clientId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Vous devez être connecté pour effectuer un paiement'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+
+    // Préparer les informations du payeur
+    String? payerName;
+    String? phone;
+    String? raisonSociale;
+    if (user != null) {
+      final nom = user['nom']?.toString();
+      final prenom = user['prenom']?.toString();
+      if (nom != null && prenom != null) {
+        payerName = '$prenom $nom';
+        raisonSociale = '$prenom $nom';
+      } else if (nom != null) {
+        payerName = nom;
+        raisonSociale = nom;
+      } else if (prenom != null) {
+        payerName = prenom;
+        raisonSociale = prenom;
+      }
+      phone = user['telephone']?.toString();
+    }
+
+    final entrepriseId = request['entreprise_id'] is int
+        ? request['entreprise_id'] as int?
+        : (request['entreprise'] is Map<String, dynamic>
+            ? (request['entreprise']['id'] as int?)
+            : null);
+
+    // Afficher un indicateur de chargement
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => const Center(
+        child: CircularProgressIndicator(),
+      ),
+    );
+
+    try {
+      debugPrint('[RequestsPage] Initiation paiement pour demande $demandeId');
+      debugPrint('[RequestsPage] Montant: $montant');
+      debugPrint('[RequestsPage] Client ID: $clientId');
+      debugPrint('[RequestsPage] Entreprise ID: $entrepriseId');
+
+      final paymentData = await _paymentService.initiatePaymentForDemande(
+        montant: montant,
+        demandeId: demandeId,
+        demande: request,
+        entrepriseId: entrepriseId,
+        clientId: clientId,
+        description: request['titre']?.toString(),
+        payerName: payerName,
+        phone: phone,
+        raisonSociale: raisonSociale,
+      );
+
+      debugPrint('[RequestsPage] Payment data reçue: $paymentData');
+
+      // Fermer l'indicateur de chargement
+      if (!mounted) return;
+      Navigator.pop(context);
+
+      final redirectUrl = paymentData['redirect_url'] as String?;
+      final referenceTransaction = paymentData['reference_transaction'] as String?;
+      
+      debugPrint('[RequestsPage] Redirect URL: $redirectUrl');
+      debugPrint('[RequestsPage] Reference transaction: $referenceTransaction');
+
+      if (redirectUrl == null || redirectUrl.isEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Erreur: URL de redirection non disponible'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+        return;
+      }
+
+      // Ouvrir la WebView de paiement
+      if (!mounted) return;
+      await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (context) => PaymentWebViewPage(
+            paymentUrl: redirectUrl,
+            referenceTransaction: referenceTransaction,
+          ),
+        ),
+      );
+
+      // Rafraîchir les demandes après le paiement
+      if (!mounted) return;
+      _loadRequests(isRefresh: true);
+    } catch (e) {
+      debugPrint('[RequestsPage] Exception lors de l\'initiation du paiement: $e');
+      
+      // Fermer l'indicateur de chargement
+      if (!mounted) return;
+      Navigator.pop(context);
+
+      // Afficher l'erreur
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Erreur lors de l\'initiation du paiement: ${e.toString()}'),
+          backgroundColor: AppColors.error,
+          duration: const Duration(seconds: 5),
+        ),
+      );
+    }
   }
 
   void _showCreateRequestDialog(BuildContext context) async {

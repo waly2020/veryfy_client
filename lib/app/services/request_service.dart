@@ -48,6 +48,9 @@ class RequestService {
     String priorite = 'normale',
     String statut = 'en_attente',
     int? entrepriseId,
+    int? tacheId,
+    int? agentId,
+    num? prixFixe,
   }) async {
     final payload = <String, dynamic>{
       'client_id': clientId,
@@ -60,6 +63,18 @@ class RequestService {
 
     if (entrepriseId != null) {
       payload['entreprise_id'] = entrepriseId;
+    }
+    
+    if (tacheId != null) {
+      payload['tache_id'] = tacheId;
+    }
+    
+    if (agentId != null) {
+      payload['agent_id'] = agentId;
+    }
+    
+    if (prixFixe != null) {
+      payload['prix_fixe'] = prixFixe;
     }
 
     final token = await SessionManager.getToken();

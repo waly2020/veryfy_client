@@ -224,11 +224,18 @@ class _PaymentsPageState extends State<PaymentsPage> {
     final typePaiement = (payment['type_paiement'] ?? '').toString();
     
     // Déterminer la description selon le type de paiement
+    // Priorité : recu_paiement > service/demande > description
     String description = payment['description']?.toString() ?? 'Paiement';
+    final recuPaiement = payment['recu_paiement'] as Map<String, dynamic>?;
     final service = payment['service'] as Map<String, dynamic>?;
     final demande = payment['demande'] as Map<String, dynamic>?;
     
-    if (typePaiement == 'service' && service != null) {
+    if (recuPaiement != null) {
+      // Utiliser le nom du reçu si disponible
+      description = recuPaiement['nom']?.toString() ?? 
+                    recuPaiement['titre']?.toString() ?? 
+                    description;
+    } else if (typePaiement == 'service' && service != null) {
       description = service['nom']?.toString() ?? description;
     } else if (typePaiement == 'demande_agent' && demande != null) {
       description = demande['titre']?.toString() ?? description;
@@ -236,6 +243,10 @@ class _PaymentsPageState extends State<PaymentsPage> {
 
     final statusData = _getStatusData(status);
     final isPaid = statusData.label == 'Payé' || statusData.label == 'Remboursé';
+    
+    // Récupérer le type de service depuis recu_paiement
+    final recuPaiementCard = payment['recu_paiement'] as Map<String, dynamic>?;
+    final typeService = recuPaiementCard?['type_service']?.toString();
 
     return Container(
       margin: const EdgeInsets.only(bottom: AppDimensions.spacingM),
@@ -407,6 +418,28 @@ class _PaymentsPageState extends State<PaymentsPage> {
                       ),
                   ],
                 ),
+                // Type de service depuis recu_paiement si disponible
+                if (typeService != null && typeService.isNotEmpty) ...[
+                  const SizedBox(height: AppDimensions.spacingS),
+                  Row(
+                    children: [
+                      Icon(
+                        _getServiceTypeIcon(typeService),
+                        size: 14,
+                        color: AppColors.textSecondary,
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          _getServiceTypeLabel(typeService),
+                          style: AppTextStyles.bodySmall.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 // Méthode de paiement si disponible
                 if (method != 'null' && method.isNotEmpty && method != 'Non spécifié') ...[
                   const SizedBox(height: AppDimensions.spacingS),
@@ -454,6 +487,32 @@ class _PaymentsPageState extends State<PaymentsPage> {
         return AppColors.warning;
       default:
         return AppColors.info;
+    }
+  }
+
+  IconData _getServiceTypeIcon(String typeService) {
+    switch (typeService.toLowerCase()) {
+      case 'vente_produit':
+        return Icons.shopping_cart_outlined;
+      case 'prise_rdv':
+        return Icons.calendar_today_outlined;
+      case 'prestation_service':
+        return Icons.build_outlined;
+      default:
+        return Icons.work_outline;
+    }
+  }
+
+  String _getServiceTypeLabel(String typeService) {
+    switch (typeService.toLowerCase()) {
+      case 'vente_produit':
+        return 'Vente de produit';
+      case 'prise_rdv':
+        return 'Prise de rendez-vous';
+      case 'prestation_service':
+        return 'Prestation de service';
+      default:
+        return typeService;
     }
   }
   
