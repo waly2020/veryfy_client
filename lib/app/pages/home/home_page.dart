@@ -9,6 +9,7 @@ import '../enterprise/enterprise_details_page.dart';
 import '../../components/forms/create_request_dialog.dart';
 import '../../services/session_manager.dart';
 import '../../services/enterprise_service.dart';
+import '../../services/api_client.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -25,7 +26,10 @@ class _HomePageState extends State<HomePage> {
   Map<String, dynamic>? _user;
   List<Map<String, dynamic>> _popularEnterprises = [];
   bool _isLoadingEnterprises = true;
+  Map<String, dynamic>? _clientStatistics;
+  bool _isLoadingStatistics = true;
   final _enterpriseService = EnterpriseService();
+  final _apiClient = ApiClient();
 
   @override
   void initState() {
@@ -34,6 +38,7 @@ class _HomePageState extends State<HomePage> {
     _startTimer();
     _loadUser();
     _fetchEnterprises();
+    _fetchClientStatistics();
     // Configurer la barre de statut avec texte sombre
     SystemChrome.setSystemUIOverlayStyle(
       const SystemUiOverlayStyle(
@@ -100,8 +105,8 @@ class _HomePageState extends State<HomePage> {
               
               const SizedBox(height: AppDimensions.spacingXL),
               
-              // Section Catégories
-              _buildCategoriesSection(),
+              // Section Statistiques
+              _buildStatisticsSection(),
               
               const SizedBox(height: AppDimensions.spacingXL),
               
@@ -158,29 +163,6 @@ class _HomePageState extends State<HomePage> {
           ),
           
           const Spacer(),
-          
-          // Icône recherche
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: IconButton(
-              icon: const Icon(
-                Icons.search,
-                color: AppColors.veryfyBlue,
-                size: 22,
-              ),
-              onPressed: () {
-                // TODO: Implémenter la recherche
-              },
-            ),
-          ),
-          
-          const SizedBox(width: AppDimensions.spacingM),
           
           // Bouton menu pour ouvrir le drawer
           Builder(
@@ -446,89 +428,198 @@ class _HomePageState extends State<HomePage> {
 
 
 
-  Widget _buildCategoriesSection() {
+  Future<void> _fetchClientStatistics() async {
+    try {
+      final user = await SessionManager.getUser();
+      final clientId = user?['id'] as int?;
+
+      if (clientId == null) {
+        setState(() {
+          _isLoadingStatistics = false;
+        });
+        return;
+      }
+
+      final response = await _apiClient.get('/clients/$clientId/statistics');
+      
+      if (response['success'] == true) {
+        final data = response['data'] as Map<String, dynamic>?;
+        if (!mounted) return;
+        setState(() {
+          _clientStatistics = data?['statistics'] as Map<String, dynamic>?;
+          _isLoadingStatistics = false;
+        });
+      } else {
+        if (!mounted) return;
+        setState(() {
+          _isLoadingStatistics = false;
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoadingStatistics = false;
+      });
+    }
+  }
+
+  Widget _buildStatisticsSection() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppDimensions.screenPadding),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Titre et lien "Voir tout"
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Catégories',
-                style: AppTextStyles.titleMedium,
-              ),
-              GestureDetector(
-                onTap: () {
-                  // TODO: Navigation vers toutes les catégories
-                },
-                child: Row(
-                  children: [
-                    Text(
-                      'Voir tout',
-                      style: AppTextStyles.bodyMedium.copyWith(
-                        color: AppColors.veryfyBlue,
-                        fontWeight: FontWeight.w600,
+          const Text(
+            'Mes Statistiques',
+            style: AppTextStyles.titleMedium,
+          ),
+          const SizedBox(height: AppDimensions.spacingM),
+          _isLoadingStatistics
+              ? const SizedBox(
+                  height: 200,
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              : _clientStatistics == null
+                  ? const SizedBox(
+                      height: 200,
+                      child: Center(
+                        child: Text('Aucune statistique disponible'),
                       ),
-                    ),
-                    const SizedBox(width: 4),
-                    const Icon(
-                      Icons.arrow_forward_ios,
-                      color: AppColors.veryfyBlue,
-                      size: 16,
-                    ),
-                  ],
+                    )
+                  : _buildStatisticsCards(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatisticsCards() {
+    final stats = _clientStatistics!;
+    final demandes = stats['demandes'] as Map<String, dynamic>? ?? {};
+    final taches = stats['taches'] as Map<String, dynamic>? ?? {};
+    final paiements = stats['paiements'] as Map<String, dynamic>? ?? {};
+
+    return Column(
+      children: [
+        // Première ligne : Demandes et Tâches
+        Row(
+          children: [
+            Expanded(
+              child: _buildStatCard(
+                title: 'Demandes',
+                icon: Icons.description_outlined,
+                color: AppColors.veryfyBlue,
+                total: demandes['total'] ?? 0,
+                subtitle: '${demandes['payees'] ?? 0} payées',
+              ),
+            ),
+            const SizedBox(width: AppDimensions.spacingM),
+            Expanded(
+              child: _buildStatCard(
+                title: 'Tâches',
+                icon: Icons.checklist_outlined,
+                color: AppColors.success,
+                total: taches['total'] ?? 0,
+                subtitle: '${taches['terminees'] ?? 0} terminées',
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppDimensions.spacingM),
+        // Deuxième ligne : Paiements
+        _buildStatCard(
+          title: 'Paiements',
+          icon: Icons.account_balance_wallet_outlined,
+          color: AppColors.warning,
+          total: paiements['total'] ?? 0,
+          subtitle: '${paiements['reussis'] ?? 0} réussis • ${_formatAmount(paiements['montant_total_paye'])} FCFA',
+          isFullWidth: true,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStatCard({
+    required String title,
+    required IconData icon,
+    required Color color,
+    required int total,
+    required String subtitle,
+    bool isFullWidth = false,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(AppDimensions.spacingM),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: color.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(AppDimensions.radiusS),
+                ),
+                child: Icon(icon, color: color, size: 24),
+              ),
+              const SizedBox(width: AppDimensions.spacingS),
+              Expanded(
+                child: Text(
+                  title,
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
               ),
             ],
           ),
-          
           const SizedBox(height: AppDimensions.spacingM),
-          
-          // Liste des catégories
-          SizedBox(
-            height: 140, // Augmenté de 120 à 140 pour s'adapter aux nouvelles dimensions
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: 5,
-              itemBuilder: (context, index) {
-                return Container(
-                  width: 120, // Augmenté de 100 à 120 pour réduire l'espace blanc
-                  margin: const EdgeInsets.only(right: AppDimensions.spacingM),
-                  child: Column(
-                    children: [
-                      // Image de catégorie (rectangulaire comme dans la maquette)
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-                        child: Image.network(
-                          _getCategoryImageUrl(index),
-                          width: 100, // Augmenté de 80 à 100
-                          height: 75, // Augmenté de 60 à 75 pour garder les proportions
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                      
-                      const SizedBox(height: AppDimensions.spacingS),
-                      
-                      // Nom de la catégorie
-                      Text(
-                        _getCategoryName(index),
-                        style: AppTextStyles.bodySmall,
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                );
-              },
+          Text(
+            total.toString(),
+            style: AppTextStyles.titleLarge.copyWith(
+              fontWeight: FontWeight.bold,
+              color: color,
             ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            subtitle,
+            style: AppTextStyles.bodySmall.copyWith(
+              color: AppColors.textSecondary,
+            ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
           ),
         ],
       ),
     );
+  }
+
+  String _formatAmount(dynamic amount) {
+    if (amount == null) return '0';
+    if (amount is num) {
+      return amount.toStringAsFixed(0);
+    }
+    if (amount is String) {
+      try {
+        final numValue = num.parse(amount);
+        return numValue.toStringAsFixed(0);
+      } catch (_) {
+        return amount;
+      }
+    }
+    return amount.toString();
   }
 
   Widget _buildPopularServicesSection() {
@@ -600,28 +691,6 @@ class _HomePageState extends State<HomePage> {
   }
 
 
-  String _getCategoryName(int index) {
-    final names = [
-      'Ménage & entretien',  // 1ère catégorie
-      'Ménage & entretien',  // 2ème catégorie (comme dans la maquette)
-      'Ménage & entretien',  // 3ème catégorie (comme dans la maquette)
-      'Ménage',              // 4ème catégorie (comme dans la maquette)
-      'Ménage & entretien',  // 5ème catégorie
-    ];
-    return names[index % names.length];
-  }
-
-
-  String _getCategoryImageUrl(int index) {
-    final urls = [
-      'https://placehold.co/100x75/F39C12/FFFFFF.png?text=🧹', // Ménage & entretien - Orange (plus large)
-      'https://placehold.co/100x75/3498DB/FFFFFF.png?text=🔧', // Mécanique - Bleu (plus large)
-      'https://placehold.co/100x75/27AE60/FFFFFF.png?text=⚡', // Électricité - Vert (plus large)
-      'https://placehold.co/100x75/9B59B6/FFFFFF.png?text=🔧', // Plomberie - Violet (plus large)
-      'https://placehold.co/100x75/E67E22/FFFFFF.png?text=🌱', // Jardinage - Orange (plus large)
-    ];
-    return urls[index % urls.length];
-  }
 
   Widget _buildEnterpriseCard(Map<String, dynamic> enterprise) {
     final nom = enterprise['nom']?.toString() ?? 'Entreprise';

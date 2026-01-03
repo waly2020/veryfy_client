@@ -15,93 +15,119 @@ class EnterprisesPage extends StatefulWidget {
 }
 
 class _EnterprisesPageState extends State<EnterprisesPage> {
-  final TextEditingController _searchController = TextEditingController();
-  String _selectedFilter = 'Toutes';
-  String? _selectedSector;
-
-  final List<String> _filters = ['Toutes', 'Vérifiées', 'Non vérifiées'];
-
-  final List<String> _sectors = [
-    'Tous les secteurs',
-    'Nettoyage',
-    'Plomberie',
-    'Électricité',
-    'Jardinage',
-    'Peinture',
-    'Construction',
-    'Déménagement',
-  ];
-
   final _enterpriseService = EnterpriseService();
+  final ScrollController _scrollController = ScrollController();
+
   List<Map<String, dynamic>> _enterprises = [];
   bool _isLoading = true;
+  bool _isRefreshing = false;
+  bool _isLoadingMore = false;
+  int _perPage = 10; // Par défaut 10 entreprises
+  bool _hasMore = true; // Indique s'il y a plus d'entreprises à charger
 
   @override
   void initState() {
     super.initState();
     _fetchEnterprises();
+    // Écouter le scroll pour charger plus d'entreprises
+    _scrollController.addListener(_onScroll);
   }
 
-  Future<void> _fetchEnterprises() async {
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    // Charger plus d'entreprises quand on arrive près du bas
+    if (_scrollController.position.pixels >= 
+        _scrollController.position.maxScrollExtent - 200) {
+      if (!_isLoadingMore && _hasMore && !_isLoading) {
+        _loadMoreEnterprises();
+      }
+    }
+  }
+
+  Future<void> _fetchEnterprises({bool isRefresh = false}) async {
+    if (isRefresh) {
+      setState(() {
+        _isRefreshing = true;
+        _perPage = 10; // Réinitialiser à 10 lors du refresh
+        _hasMore = true;
+      });
+    } else {
+      setState(() {
+        _isLoading = true;
+      });
+    }
+
     try {
-      final result = await _enterpriseService.fetchEnterprises(page: 1, perPage: 20);
+      final result = await _enterpriseService.fetchEnterprises(page: 1, perPage: _perPage);
       final rawList = (result['data'] as List?) ?? [];
       final enterprises = rawList
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
+      
       if (!mounted) return;
+      
+      // Déterminer s'il y a plus d'entreprises à charger
+      final hasMoreEnterprises = enterprises.length >= _perPage;
+      
       setState(() {
         _enterprises = enterprises;
+        _hasMore = hasMoreEnterprises;
         _isLoading = false;
+        _isRefreshing = false;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _enterprises = [];
         _isLoading = false;
+        _isRefreshing = false;
       });
     }
   }
 
-  // Données filtrées
-  List<Map<String, dynamic>> get _filteredEnterprises {
-    var filtered = _enterprises.where((enterprise) => enterprise['actif'] != false).toList();
+  Future<void> _loadMoreEnterprises() async {
+    if (_isLoadingMore || !_hasMore) return;
 
-    if (_selectedFilter == 'Vérifiées') {
-      filtered = filtered.where((e) => e['verifie'] == true).toList();
-    } else if (_selectedFilter == 'Non vérifiées') {
-      filtered = filtered.where((e) => e['verifie'] != true).toList();
-    }
+    setState(() {
+      _isLoadingMore = true;
+    });
 
-    if (_selectedSector != null && _selectedSector != 'Tous les secteurs') {
-      filtered = filtered
-          .where((e) => e['secteur_activite']?.toString().toLowerCase() ==
-              _selectedSector!.toLowerCase())
+    try {
+      // Augmenter per_page de 5 pour charger plus d'entreprises
+      final newPerPage = _perPage + 5;
+
+      final result = await _enterpriseService.fetchEnterprises(page: 1, perPage: newPerPage);
+      final rawList = (result['data'] as List?) ?? [];
+      final enterprises = rawList
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
           .toList();
+
+      if (!mounted) return;
+      
+      // Déterminer s'il y a plus d'entreprises à charger
+      final hasMoreEnterprises = enterprises.length >= newPerPage;
+      
+      setState(() {
+        _enterprises = enterprises;
+        _perPage = newPerPage;
+        _hasMore = hasMoreEnterprises;
+        _isLoadingMore = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoadingMore = false;
+      });
+      debugPrint('[EnterprisesPage] Erreur lors du chargement de plus d\'entreprises: $e');
     }
-
-    if (_searchController.text.isNotEmpty) {
-      final searchLower = _searchController.text.toLowerCase();
-      filtered = filtered.where((e) {
-        final nom = e['nom']?.toString().toLowerCase() ?? '';
-        final secteur = e['secteur_activite']?.toString().toLowerCase() ?? '';
-        final ville = e['ville']?.toString().toLowerCase() ?? '';
-        final description = e['description']?.toString().toLowerCase() ?? '';
-        return nom.contains(searchLower) ||
-            secteur.contains(searchLower) ||
-            ville.contains(searchLower) ||
-            description.contains(searchLower);
-      }).toList();
-    }
-
-    return filtered;
-  }
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
   }
 
   @override
@@ -116,7 +142,10 @@ class _EnterprisesPageState extends State<EnterprisesPage> {
             Expanded(
               child: _isLoading
                   ? const Center(child: CircularProgressIndicator())
-                  : _buildEnterprisesList(),
+                  : RefreshIndicator(
+                      onRefresh: () => _fetchEnterprises(isRefresh: true),
+                      child: _buildEnterprisesList(),
+                    ),
             ),
           ],
         ),
@@ -140,133 +169,30 @@ class _EnterprisesPageState extends State<EnterprisesPage> {
           ),
         ],
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      child: Row(
         children: [
-          Row(
-            children: [
-              Text(
-                'Entreprises',
-                style: AppTextStyles.titleLarge.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const Spacer(),
-              Icon(
-                Icons.filter_list,
-                color: AppColors.textPrimary,
-              ),
-            ],
-          ),
-          const SizedBox(height: AppDimensions.spacingS),
-          Container(
-            decoration: BoxDecoration(
-              color: AppColors.background,
-              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: TextField(
-              controller: _searchController,
-              decoration: InputDecoration(
-                hintText: 'Rechercher une entreprise...',
-                hintStyle: AppTextStyles.hint,
-                prefixIcon: Icon(Icons.search, color: AppColors.textSecondary, size: 20),
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: AppDimensions.spacingS,
-                  vertical: AppDimensions.spacingS,
-                ),
-              ),
-              onChanged: (value) {
-                setState(() {});
-              },
+          Text(
+            'Entreprises',
+            style: AppTextStyles.titleLarge.copyWith(
+              fontWeight: FontWeight.bold,
             ),
           ),
-          const SizedBox(height: 6),
-          SizedBox(
-            height: 28,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: _filters.map((filter) {
-                  final isSelected = _selectedFilter == filter;
-                  return GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        _selectedFilter = filter;
-                      });
-                    },
-                    child: Container(
-                      margin: const EdgeInsets.only(right: 4),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppDimensions.spacingS,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isSelected ? AppColors.veryfyBlue : Colors.white,
-                        borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-                        border: Border.all(
-                          color: isSelected ? AppColors.veryfyBlue : AppColors.border,
-                        ),
-                      ),
-                      child: Text(
-                        filter,
-                        style: TextStyle(
-                          fontSize: 8,
-                          color: isSelected ? Colors.white : AppColors.textPrimary,
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                        ),
-                      ),
+          const Spacer(),
+          IconButton(
+            onPressed: _isRefreshing ? null : () => _fetchEnterprises(isRefresh: true),
+            icon: _isRefreshing
+                ? SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppColors.veryfyBlue,
                     ),
-                  );
-                }).toList(),
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          SizedBox(
-            height: 28,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: _sectors.length,
-              itemBuilder: (context, index) {
-                final sector = _sectors[index];
-                final isSelected = _selectedSector == sector ||
-                    (_selectedSector == null && sector == 'Tous les secteurs');
-
-                return GestureDetector(
-                  onTap: () {
-                    setState(() {
-                      _selectedSector = sector == 'Tous les secteurs' ? null : sector;
-                    });
-                  },
-                  child: Container(
-                    margin: const EdgeInsets.only(right: 4),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isSelected ? AppColors.veryfyBlue : Colors.white,
-                      borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-                      border: Border.all(
-                        color: isSelected ? AppColors.veryfyBlue : AppColors.border,
-                      ),
-                    ),
-                    child: Center(
-                      child: Text(
-                        sector,
-                        style: TextStyle(
-                          fontSize: 8,
-                          color: isSelected ? Colors.white : AppColors.textPrimary,
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                        ),
-                      ),
-                    ),
+                  )
+                : Icon(
+                    Icons.refresh,
+                    color: AppColors.textPrimary,
                   ),
-                );
-              },
-            ),
           ),
         ],
       ),
@@ -274,37 +200,57 @@ class _EnterprisesPageState extends State<EnterprisesPage> {
   }
 
   Widget _buildEnterprisesList() {
-    final filtered = _filteredEnterprises;
+    final filtered = _enterprises.where((enterprise) => enterprise['actif'] != false).toList();
 
     if (filtered.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.domain_disabled,
-              size: 80,
-              color: AppColors.textSecondary,
-            ),
-            const SizedBox(height: AppDimensions.spacingM),
-            Text(
-              'Aucune entreprise trouvée',
-              style: AppTextStyles.titleMedium.copyWith(
-                color: AppColors.textSecondary,
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          SizedBox(
+            height: MediaQuery.of(context).size.height * 0.5,
+            child: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.domain_disabled,
+                    size: 80,
+                    color: AppColors.textSecondary,
+                  ),
+                  const SizedBox(height: AppDimensions.spacingM),
+                  Text(
+                    'Aucune entreprise',
+                    style: AppTextStyles.titleMedium.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       );
     }
 
     return ListView.builder(
+      controller: _scrollController,
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.symmetric(
         horizontal: AppDimensions.screenPadding,
         vertical: AppDimensions.spacingS,
       ),
-      itemCount: filtered.length,
+      itemCount: filtered.length + (_isLoadingMore ? 1 : 0),
       itemBuilder: (context, index) {
+        // Afficher l'indicateur de chargement en bas
+        if (index == filtered.length) {
+          return const Padding(
+            padding: EdgeInsets.all(AppDimensions.spacingM),
+            child: Center(
+              child: CircularProgressIndicator(),
+            ),
+          );
+        }
+        
         final enterprise = filtered[index];
         return _buildEnterpriseCard(enterprise);
       },
