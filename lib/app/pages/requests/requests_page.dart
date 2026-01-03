@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 
 import '../../components/common/app_drawer.dart';
 import '../../components/forms/create_request_dialog.dart';
@@ -20,33 +19,51 @@ class RequestsPage extends StatefulWidget {
 }
 
 class _RequestsPageState extends State<RequestsPage> {
-  String _selectedFilter = 'Toutes';
-  String? _selectedType;
-
-  final List<String> _filters = ['Toutes', 'En attente', 'En cours', 'Terminées', 'Annulées', 'Payées'];
-  final List<String> _types = ['Tous les types', 'Enrôlement', 'Support', 'Intervention'];
-
   final RequestService _requestService = RequestService();
   final PaymentService _paymentService = PaymentService();
+  final ScrollController _scrollController = ScrollController();
 
   List<Map<String, dynamic>> _requests = [];
   bool _isLoading = true;
   bool _isRefreshing = false;
+  bool _isLoadingMore = false;
   String? _errorMessage;
   int? _currentClientId;
+  int _perPage = 10; // Par défaut 10 demandes
+  bool _hasMore = true; // Indique s'il y a plus de demandes à charger
 
   @override
   void initState() {
     super.initState();
     _loadRequests();
+    // Écouter le scroll pour charger plus de demandes
+    _scrollController.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    // Charger plus de demandes quand on arrive près du bas
+    if (_scrollController.position.pixels >= 
+        _scrollController.position.maxScrollExtent - 200) {
+      if (!_isLoadingMore && _hasMore && !_isLoading) {
+        _loadMoreRequests();
+      }
+    }
   }
 
   Future<void> _loadRequests({bool isRefresh = false}) async {
-    debugPrint('[RequestsPage] Load requests triggered | isRefresh=$isRefresh');
     if (isRefresh) {
       setState(() {
         _isRefreshing = true;
         _errorMessage = null;
+        _perPage = 10; // Réinitialiser à 10 lors du refresh
+        _hasMore = true;
       });
     } else {
       setState(() {
@@ -58,7 +75,6 @@ class _RequestsPageState extends State<RequestsPage> {
     try {
       final user = await SessionManager.getUser();
       final clientId = user?['id'] as int?;
-      debugPrint('[RequestsPage] Session user found? ${clientId != null} | clientId=$clientId');
 
       if (clientId == null) {
         setState(() {
@@ -68,17 +84,24 @@ class _RequestsPageState extends State<RequestsPage> {
           _isRefreshing = false;
           _errorMessage = "Utilisateur non authentifié";
         });
-        debugPrint('[RequestsPage] Aborting load: utilisateur non authentifié');
         return;
       }
 
-      final requests = await _requestService.fetchClientRequests(clientId: clientId, page: 1, perPage: 50);
-      debugPrint('[RequestsPage] API returned ${requests.length} demandes');
+      final requests = await _requestService.fetchClientRequests(
+        clientId: clientId, 
+        page: 1, 
+        perPage: _perPage,
+      );
 
       if (!mounted) return;
+      
+      // Déterminer s'il y a plus de demandes à charger
+      final hasMoreRequests = requests.length >= _perPage;
+      
       setState(() {
         _requests = requests;
         _currentClientId = clientId;
+        _hasMore = hasMoreRequests;
         _isLoading = false;
         _isRefreshing = false;
       });
@@ -89,7 +112,6 @@ class _RequestsPageState extends State<RequestsPage> {
         _isLoading = false;
         _isRefreshing = false;
       });
-      debugPrint('[RequestsPage] ApiException: ${e.message} | body: ${e.body}');
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -97,44 +119,53 @@ class _RequestsPageState extends State<RequestsPage> {
         _isLoading = false;
         _isRefreshing = false;
       });
-      debugPrint('[RequestsPage] Unexpected error while loading demandes: $e');
     }
   }
 
-  List<Map<String, dynamic>> get _filteredRequests {
-    var filtered = _requests;
-    debugPrint('[RequestsPage] Applying filters | statut=$_selectedFilter | type=${_selectedType ?? 'Tous les types'}');
+  Future<void> _loadMoreRequests() async {
+    if (_isLoadingMore || !_hasMore) return;
 
-    if (_selectedFilter != 'Toutes') {
-      final statusMap = {
-        'En attente': 'en_attente',
-        'En cours': 'en_cours',
-        'Terminées': 'terminee',
-        'Annulées': 'annulee',
-        'Payées': 'payee',
-      };
-      final status = statusMap[_selectedFilter];
-      if (status != null) {
-        filtered = filtered.where((req) => (req['statut'] ?? '').toString().toLowerCase() == status).toList();
-        debugPrint('[RequestsPage] Filtered by statut=$status | remaining=${filtered.length}');
+    setState(() {
+      _isLoadingMore = true;
+    });
+
+    try {
+      final user = await SessionManager.getUser();
+      final clientId = user?['id'] as int?;
+
+      if (clientId == null) {
+        setState(() {
+          _isLoadingMore = false;
+        });
+        return;
       }
-    }
 
-    if (_selectedType != null && _selectedType != 'Tous les types') {
-      final typeMap = {
-        'Enrôlement': 'enrollement',
-        'Support': 'support',
-        'Intervention': 'intervention',
-      };
-      final type = typeMap[_selectedType];
-      if (type != null) {
-        filtered = filtered.where((req) => (req['type_demande'] ?? '').toString().toLowerCase() == type).toList();
-        debugPrint('[RequestsPage] Filtered by type=$type | remaining=${filtered.length}');
-      }
-    }
+      // Augmenter per_page de 5 pour charger plus de demandes
+      final newPerPage = _perPage + 5;
 
-    debugPrint('[RequestsPage] Filter result count=${filtered.length}');
-    return filtered;
+      final requests = await _requestService.fetchClientRequests(
+        clientId: clientId,
+        page: 1, // Toujours page 1, on augmente juste per_page
+        perPage: newPerPage,
+      );
+
+      if (!mounted) return;
+      
+      // Déterminer s'il y a plus de demandes à charger
+      final hasMoreRequests = requests.length >= newPerPage;
+      
+      setState(() {
+        _requests = requests;
+        _perPage = newPerPage;
+        _hasMore = hasMoreRequests;
+        _isLoadingMore = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoadingMore = false;
+      });
+    }
   }
 
   String _formatDate(String dateString) {
@@ -250,152 +281,49 @@ class _RequestsPageState extends State<RequestsPage> {
           ),
         ],
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      child: Row(
         children: [
-          Row(
-            children: [
-              Text(
-                'Mes Demandes',
-                style: AppTextStyles.titleLarge.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              if (_currentClientId != null) ...[
-                const Spacer(),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spacingS, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: AppColors.veryfyBlue.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(AppDimensions.radiusS),
-                  ),
-                  child: Text(
-                    'Client #$_currentClientId',
-                    style: AppTextStyles.bodySmall.copyWith(color: AppColors.veryfyBlue, fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ],
-              const SizedBox(width: AppDimensions.spacingS),
-              IconButton(
-                onPressed: _isRefreshing ? null : () => _loadRequests(isRefresh: true),
-                icon: _isRefreshing
-                    ? SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: AppColors.veryfyBlue,
-                        ),
-                      )
-                    : const Icon(Icons.refresh, color: AppColors.textPrimary),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppDimensions.spacingS),
-          SizedBox(
-            height: 28,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: _filters.map((filter) {
-                  final isSelected = _selectedFilter == filter;
-                  return GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        _selectedFilter = filter;
-                      });
-                    },
-                    child: Container(
-                      margin: const EdgeInsets.only(right: 4),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppDimensions.spacingS,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isSelected ? AppColors.veryfyBlue : Colors.white,
-                        borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-                        border: Border.all(
-                          color: isSelected ? AppColors.veryfyBlue : AppColors.border,
-                        ),
-                      ),
-                      child: Text(
-                        filter,
-                        style: TextStyle(
-                          fontSize: 8,
-                          color: isSelected ? Colors.white : AppColors.textPrimary,
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                        ),
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
+          Text(
+            'Mes Demandes',
+            style: AppTextStyles.titleLarge.copyWith(
+              fontWeight: FontWeight.bold,
             ),
           ),
-          const SizedBox(height: 4),
-          SizedBox(
-            height: 28,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: _types.length,
-              itemBuilder: (context, index) {
-                final type = _types[index];
-                final isSelected = _selectedType == type ||
-                    (_selectedType == null && type == 'Tous les types');
-
-                return GestureDetector(
-                  onTap: () {
-                    setState(() {
-                      _selectedType = type == 'Tous les types' ? null : type;
-                    });
-                  },
-                  child: Container(
-                    margin: const EdgeInsets.only(right: 4),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isSelected ? AppColors.veryfyBlue : Colors.white,
-                      borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-                      border: Border.all(
-                        color: isSelected ? AppColors.veryfyBlue : AppColors.border,
-                      ),
-                    ),
-                    child: Center(
-                      child: Text(
-                        type,
-                        style: TextStyle(
-                          fontSize: 8,
-                          color: isSelected ? Colors.white : AppColors.textPrimary,
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          if (_errorMessage != null) ...[
-            const SizedBox(height: AppDimensions.spacingS),
-            Align(
-              alignment: Alignment.centerLeft,
+          if (_currentClientId != null) ...[
+            const Spacer(),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spacingS, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.veryfyBlue.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(AppDimensions.radiusS),
+              ),
               child: Text(
-                _errorMessage!,
-                style: AppTextStyles.bodySmall.copyWith(color: AppColors.error),
+                'Client #$_currentClientId',
+                style: AppTextStyles.bodySmall.copyWith(color: AppColors.veryfyBlue, fontWeight: FontWeight.w600),
               ),
             ),
           ],
+          const SizedBox(width: AppDimensions.spacingS),
+          IconButton(
+            onPressed: _isRefreshing ? null : () => _loadRequests(isRefresh: true),
+            icon: _isRefreshing
+                ? SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppColors.veryfyBlue,
+                    ),
+                  )
+                : const Icon(Icons.refresh, color: AppColors.textPrimary),
+          ),
         ],
       ),
     );
   }
 
   Widget _buildRequestsList() {
-    final filtered = _filteredRequests;
-
-    if (filtered.isEmpty) {
+    if (_requests.isEmpty) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
@@ -434,14 +362,25 @@ class _RequestsPageState extends State<RequestsPage> {
     }
 
     return ListView.builder(
+      controller: _scrollController,
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.symmetric(
         horizontal: AppDimensions.screenPadding,
         vertical: AppDimensions.spacingS,
       ),
-      itemCount: filtered.length,
+      itemCount: _requests.length + (_isLoadingMore ? 1 : 0),
       itemBuilder: (context, index) {
-        final request = filtered[index];
+        // Afficher l'indicateur de chargement en bas
+        if (index == _requests.length) {
+          return const Padding(
+            padding: EdgeInsets.all(AppDimensions.spacingM),
+            child: Center(
+              child: CircularProgressIndicator(),
+            ),
+          );
+        }
+        
+        final request = _requests[index];
         return _buildRequestCard(request);
       },
     );
@@ -673,8 +612,6 @@ class _RequestsPageState extends State<RequestsPage> {
   }
 
   Future<void> _handlePayRequest(Map<String, dynamic> request) async {
-    debugPrint('[RequestsPage] _handlePayRequest appelé');
-    
     final demandeId = request['id'] as int?;
     final prixFixe = request['prix_fixe'];
     
@@ -756,11 +693,6 @@ class _RequestsPageState extends State<RequestsPage> {
     );
 
     try {
-      debugPrint('[RequestsPage] Initiation paiement pour demande $demandeId');
-      debugPrint('[RequestsPage] Montant: $montant');
-      debugPrint('[RequestsPage] Client ID: $clientId');
-      debugPrint('[RequestsPage] Entreprise ID: $entrepriseId');
-
       final paymentData = await _paymentService.initiatePaymentForDemande(
         montant: montant,
         demandeId: demandeId,
@@ -773,17 +705,12 @@ class _RequestsPageState extends State<RequestsPage> {
         raisonSociale: raisonSociale,
       );
 
-      debugPrint('[RequestsPage] Payment data reçue: $paymentData');
-
       // Fermer l'indicateur de chargement
       if (!mounted) return;
       Navigator.pop(context);
 
       final redirectUrl = paymentData['redirect_url'] as String?;
       final referenceTransaction = paymentData['reference_transaction'] as String?;
-      
-      debugPrint('[RequestsPage] Redirect URL: $redirectUrl');
-      debugPrint('[RequestsPage] Reference transaction: $referenceTransaction');
 
       if (redirectUrl == null || redirectUrl.isEmpty) {
         if (!mounted) return;
@@ -811,8 +738,6 @@ class _RequestsPageState extends State<RequestsPage> {
       if (!mounted) return;
       _loadRequests(isRefresh: true);
     } catch (e) {
-      debugPrint('[RequestsPage] Exception lors de l\'initiation du paiement: $e');
-      
       // Fermer l'indicateur de chargement
       if (!mounted) return;
       Navigator.pop(context);

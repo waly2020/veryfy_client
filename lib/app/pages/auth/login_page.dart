@@ -84,16 +84,6 @@ class _LoginPageState extends State<LoginPage> {
                   
                   const SizedBox(height: AppDimensions.spacingXL),
                   
-                  // Divider avec texte
-                  _buildDivider(),
-                  
-                  const SizedBox(height: AppDimensions.spacingXL),
-                  
-                  // Bouton Google
-                  _buildGoogleButton(),
-                  
-                  const SizedBox(height: AppDimensions.spacingXL),
-                  
                   // Lien d'inscription
                   _buildSignUpLink(),
                 ],
@@ -351,64 +341,6 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  Widget _buildDivider() {
-    return Row(
-      children: [
-        Expanded(child: Divider(color: AppColors.border, thickness: 1)),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spacingM),
-          child: Text(
-            'OU',
-            style: AppTextStyles.bodySmall.copyWith(
-              color: AppColors.textSecondary,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ),
-        Expanded(child: Divider(color: AppColors.border, thickness: 1)),
-      ],
-    );
-  }
-
-  Widget _buildGoogleButton() {
-    return SizedBox(
-      height: 56,
-      child: OutlinedButton.icon(
-        onPressed: _handleGoogleLogin,
-        icon: _buildGoogleIcon(),
-        label: Text(
-          'Continuer avec Google',
-          style: AppTextStyles.bodyMedium.copyWith(
-            color: AppColors.textPrimary,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        style: OutlinedButton.styleFrom(
-          side: const BorderSide(color: AppColors.border, width: 1.5),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-          ),
-          backgroundColor: AppColors.surface,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildGoogleIcon() {
-    return Container(
-      width: 24,
-      height: 24,
-      decoration: const BoxDecoration(
-        image: DecorationImage(
-          image: NetworkImage(
-            'https://developers.google.com/identity/images/g-logo.png',
-          ),
-          fit: BoxFit.contain,
-        ),
-      ),
-    );
-  }
-
   Widget _buildSignUpLink() {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -473,11 +405,6 @@ class _LoginPageState extends State<LoginPage> {
         _errorMessage = 'Une erreur inattendue est survenue.';
       });
     }
-  }
-
-  void _handleGoogleLogin() {
-    // TODO: Implémenter la connexion Google
-    debugPrint('Connexion Google');
   }
 
   void _navigateToRegister() {

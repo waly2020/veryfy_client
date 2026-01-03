@@ -16,56 +16,41 @@ class ServicesPage extends StatefulWidget {
 }
 
 class _ServicesPageState extends State<ServicesPage> {
-  final TextEditingController _searchController = TextEditingController();
-  String _selectedFilter = 'Toutes';
-
-  final List<String> _filters = ['Toutes', 'En attente', 'En cours', 'Terminées', 'Annulées'];
-
   final TaskService _taskService = TaskService();
+  final ScrollController _scrollController = ScrollController();
 
   List<Map<String, dynamic>> _tasks = [];
   bool _isLoading = true;
   bool _isRefreshing = false;
+  bool _isLoadingMore = false;
   String? _errorMessage;
   int? _currentClientId;
-
-  List<Map<String, dynamic>> get _filteredTasks {
-    var filtered = _tasks;
-
-    if (_searchController.text.isNotEmpty) {
-      final query = _searchController.text.toLowerCase();
-      filtered = filtered.where((task) {
-        final titre = (task['titre'] ?? '').toString().toLowerCase();
-        final description = (task['description'] ?? '').toString().toLowerCase();
-        final entrepriseName = ((task['entreprise']?['nom']) ?? '').toString().toLowerCase();
-        final ville = (task['ville'] ?? '').toString().toLowerCase();
-        return titre.contains(query) ||
-            description.contains(query) ||
-            entrepriseName.contains(query) ||
-            ville.contains(query);
-      }).toList();
-    }
-
-    if (_selectedFilter != 'Toutes') {
-      final statusMap = {
-        'En attente': 'en_attente',
-        'En cours': 'en_cours',
-        'Terminées': 'terminee',
-        'Annulées': 'annulee',
-      };
-      final status = statusMap[_selectedFilter];
-      if (status != null) {
-        filtered = filtered.where((task) => task['statut'] == status).toList();
-      }
-    }
-
-    return filtered;
-  }
+  int _perPage = 10; // Par défaut 10 tâches
+  bool _hasMore = true; // Indique s'il y a plus de tâches à charger
 
   @override
   void initState() {
     super.initState();
     _loadTasks();
+    // Écouter le scroll pour charger plus de tâches
+    _scrollController.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    // Charger plus de tâches quand on arrive près du bas
+    if (_scrollController.position.pixels >= 
+        _scrollController.position.maxScrollExtent - 200) {
+      if (!_isLoadingMore && _hasMore && !_isLoading) {
+        _loadMoreTasks();
+      }
+    }
   }
 
   Future<void> _loadTasks({bool isRefresh = false}) async {
@@ -73,6 +58,8 @@ class _ServicesPageState extends State<ServicesPage> {
       setState(() {
         _isRefreshing = true;
         _errorMessage = null;
+        _perPage = 10; // Réinitialiser à 10 lors du refresh
+        _hasMore = true;
       });
     } else {
       setState(() {
@@ -95,11 +82,21 @@ class _ServicesPageState extends State<ServicesPage> {
         return;
       }
 
-      final tasks = await _taskService.fetchClientTasks(clientId: _currentClientId!, page: 1, perPage: 50);
+      final tasks = await _taskService.fetchClientTasks(
+        clientId: _currentClientId!, 
+        page: 1, 
+        perPage: _perPage,
+      );
 
       if (!mounted) return;
+      
+      // Déterminer s'il y a plus de tâches à charger
+      // Si on reçoit exactement _perPage tâches, on suppose qu'il y en a peut-être plus
+      final hasMoreTasks = tasks.length >= _perPage;
+      
       setState(() {
         _tasks = tasks;
+        _hasMore = hasMoreTasks;
         _isLoading = false;
         _isRefreshing = false;
       });
@@ -132,10 +129,51 @@ class _ServicesPageState extends State<ServicesPage> {
     }
   }
 
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
+  Future<void> _loadMoreTasks() async {
+    if (_isLoadingMore || !_hasMore) return;
+
+    setState(() {
+      _isLoadingMore = true;
+    });
+
+    try {
+      final user = await SessionManager.getUser();
+      final clientId = user?['id'] as int?;
+
+      if (clientId == null) {
+        setState(() {
+          _isLoadingMore = false;
+        });
+        return;
+      }
+
+      // Augmenter per_page de 5 pour charger plus de tâches
+      final newPerPage = _perPage + 5;
+
+      final tasks = await _taskService.fetchClientTasks(
+        clientId: clientId,
+        page: 1, // Toujours page 1, on augmente juste per_page
+        perPage: newPerPage,
+      );
+
+      if (!mounted) return;
+      
+      // Déterminer s'il y a plus de tâches à charger
+      final hasMoreTasks = tasks.length >= newPerPage;
+      
+      setState(() {
+        _tasks = tasks;
+        _perPage = newPerPage;
+        _hasMore = hasMoreTasks;
+        _isLoadingMore = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoadingMore = false;
+      });
+      debugPrint('[ServicesPage] Erreur lors du chargement de plus de tâches: $e');
+    }
   }
 
   @override
@@ -205,11 +243,6 @@ class _ServicesPageState extends State<ServicesPage> {
                   ),
                 ),
               const SizedBox(width: AppDimensions.spacingS),
-              Icon(
-                Icons.filter_list,
-                color: AppColors.textPrimary,
-              ),
-              const SizedBox(width: AppDimensions.spacingS),
               IconButton(
                 onPressed: _isRefreshing ? null : () => _loadTasks(isRefresh: true),
                 icon: _isRefreshing
@@ -228,71 +261,6 @@ class _ServicesPageState extends State<ServicesPage> {
               ),
             ],
           ),
-          const SizedBox(height: AppDimensions.spacingS),
-          Container(
-            decoration: BoxDecoration(
-              color: AppColors.background,
-              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: TextField(
-              controller: _searchController,
-              decoration: InputDecoration(
-                hintText: 'Rechercher une prestation...',
-                hintStyle: AppTextStyles.hint,
-                prefixIcon: Icon(Icons.search, color: AppColors.textSecondary, size: 20),
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: AppDimensions.spacingS,
-                  vertical: AppDimensions.spacingS,
-                ),
-              ),
-              onChanged: (value) {
-                setState(() {});
-              },
-            ),
-          ),
-          const SizedBox(height: 6),
-          SizedBox(
-            height: 28,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: _filters.map((filter) {
-                  final isSelected = _selectedFilter == filter;
-                  return GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        _selectedFilter = filter;
-                      });
-                    },
-                    child: Container(
-                      margin: const EdgeInsets.only(right: 4),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppDimensions.spacingS,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isSelected ? AppColors.veryfyBlue : Colors.white,
-                        borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-                        border: Border.all(
-                          color: isSelected ? AppColors.veryfyBlue : AppColors.border,
-                        ),
-                      ),
-                      child: Text(
-                        filter,
-                        style: TextStyle(
-                          fontSize: 8,
-                          color: isSelected ? Colors.white : AppColors.textPrimary,
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                        ),
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-          ),
           if (_errorMessage != null) ...[
             const SizedBox(height: AppDimensions.spacingS),
             Align(
@@ -309,9 +277,7 @@ class _ServicesPageState extends State<ServicesPage> {
   }
 
   Widget _buildTasksList() {
-    final filtered = _filteredTasks;
-
-    if (filtered.isEmpty) {
+    if (_tasks.isEmpty) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
@@ -342,14 +308,25 @@ class _ServicesPageState extends State<ServicesPage> {
     }
 
     return ListView.builder(
+      controller: _scrollController,
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.symmetric(
         horizontal: AppDimensions.screenPadding,
         vertical: AppDimensions.spacingS,
       ),
-      itemCount: filtered.length,
+      itemCount: _tasks.length + (_isLoadingMore ? 1 : 0),
       itemBuilder: (context, index) {
-        final task = filtered[index];
+        // Afficher l'indicateur de chargement en bas
+        if (index == _tasks.length) {
+          return const Padding(
+            padding: EdgeInsets.all(AppDimensions.spacingM),
+            child: Center(
+              child: CircularProgressIndicator(),
+            ),
+          );
+        }
+        
+        final task = _tasks[index];
         return _buildTaskCard(task);
       },
     );

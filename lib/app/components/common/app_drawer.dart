@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../pages/notifications/notifications_page.dart';
 import '../../pages/profile/profile_page.dart';
 import '../../pages/requests/requests_page.dart';
 import '../../services/session_manager.dart';
@@ -110,13 +109,6 @@ class _AppDrawerState extends State<AppDrawer> {
                     title: 'Demandes',
                     description: 'Historique et nouvelles requêtes',
                     onTap: () => _navigateTo(context, const RequestsPage()),
-                  ),
-                  _buildDrawerItem(
-                    context: context,
-                    icon: Icons.notifications_outlined,
-                    title: 'Notifications',
-                    description: 'Alertes et messages reçus',
-                    onTap: () => _navigateTo(context, const NotificationsPage()),
                   ),
                 ],
               ),

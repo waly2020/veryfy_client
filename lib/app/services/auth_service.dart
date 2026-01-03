@@ -125,6 +125,69 @@ class AuthService {
     await SessionManager.clearSession();
     debugPrint('[AuthService] Session cleared locally');
   }
+
+  /// Met à jour les informations d'un client via l'endpoint `/api/clients/{id}`.
+  Future<Map<String, dynamic>> updateClient({
+    required int clientId,
+    String? nom,
+    String? prenom,
+    String? email,
+    String? telephone,
+    String? adresse,
+    String? ville,
+    String? dateNaissance,
+    String? password,
+    String? passwordConfirmation,
+  }) async {
+    debugPrint('[AuthService] PUT /clients/$clientId');
+
+    final body = <String, dynamic>{};
+    if (nom != null && nom.isNotEmpty) body['nom'] = nom;
+    if (prenom != null && prenom.isNotEmpty) body['prenom'] = prenom;
+    if (email != null && email.isNotEmpty) body['email'] = email;
+    if (telephone != null && telephone.isNotEmpty) body['telephone'] = telephone;
+    if (adresse != null && adresse.isNotEmpty) body['adresse'] = adresse;
+    if (ville != null && ville.isNotEmpty) body['ville'] = ville;
+    if (dateNaissance != null && dateNaissance.isNotEmpty) body['date_naissance'] = dateNaissance;
+    if (password != null && password.isNotEmpty) {
+      body['password'] = password;
+      body['password_confirmation'] = passwordConfirmation ?? password;
+    }
+
+    final token = await SessionManager.getToken();
+    final headers = token != null ? {'Authorization': 'Bearer $token'} : null;
+
+    final response = await _apiClient.put(
+      '/clients/$clientId',
+      body: body,
+      headers: headers,
+    );
+
+    debugPrint('[AuthService] PUT /clients/$clientId response: $response');
+
+    final success = response['success'] == true;
+    if (!success) {
+      final message = response['message'] ?? 'Impossible de mettre à jour le client';
+      throw ApiException(message: message, statusCode: 400, body: response);
+    }
+
+    final data = response['data'] as Map<String, dynamic>? ?? {};
+    
+    // Mettre à jour la session si les données sont présentes
+    if (data.isNotEmpty) {
+      final currentUser = await SessionManager.getUser();
+      final token = await SessionManager.getToken();
+      if (token != null && currentUser != null) {
+        final updatedUser = {
+          ...currentUser,
+          ...data,
+        };
+        await SessionManager.saveSession(token: token, user: updatedUser);
+      }
+    }
+
+    return data;
+  }
 }
 
 

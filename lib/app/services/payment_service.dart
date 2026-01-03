@@ -209,16 +209,23 @@ class PaymentService {
         final dureeRdv = _parseToNum(champsPersonnalises['duree_rdv_minutes']) ?? 60;
         
         // Utiliser les données sélectionnées par l'utilisateur si disponibles
-        DateTime? selectedDate;
+        String? selectedJour; // lundi, mardi, etc.
         String? selectedStartTimeStr;
         String? selectedEndTimeStr;
         String? selectedLocationType;
         
         if (rdvData != null) {
-          selectedDate = rdvData['date'] as DateTime?;
+          // Récupérer le jour sélectionné (lundi, mardi, etc.)
+          selectedJour = rdvData['jour']?.toString();
           selectedStartTimeStr = rdvData['heure_debut']?.toString();
           selectedEndTimeStr = rdvData['heure_fin']?.toString();
           selectedLocationType = rdvData['location_type']?.toString();
+          
+          debugPrint('[PaymentService] RDV Data reçu:');
+          debugPrint('[PaymentService] - jour: $selectedJour');
+          debugPrint('[PaymentService] - heure_debut: $selectedStartTimeStr');
+          debugPrint('[PaymentService] - heure_fin: $selectedEndTimeStr');
+          debugPrint('[PaymentService] - location_type: $selectedLocationType');
         }
         
         // Parser location qui peut être un Map ou une String JSON
@@ -268,14 +275,8 @@ class PaymentService {
           }
         }
         
-        // Formater la date (YYYY-MM-DD)
-        String dateStr;
-        if (selectedDate != null) {
-          dateStr = '${selectedDate.year}-${selectedDate.month.toString().padLeft(2, '0')}-${selectedDate.day.toString().padLeft(2, '0')}';
-        } else {
-          final defaultDate = DateTime.now().add(const Duration(days: 1));
-          dateStr = '${defaultDate.year}-${defaultDate.month.toString().padLeft(2, '0')}-${defaultDate.day.toString().padLeft(2, '0')}';
-        }
+        // Utiliser le jour sélectionné directement (lundi, mardi, etc.)
+        final dateStr = selectedJour ?? 'lundi';
         
         // Formater les heures (HH:mm)
         String heureDebutStr;
@@ -290,26 +291,39 @@ class PaymentService {
         }
         
         final rendezVousData = <String, dynamic>{
-          'date': dateStr,
+          'date': dateStr, // Jour sélectionné directement (lundi, mardi, etc.)
           'heure_debut': heureDebutStr,
           'heure_fin': heureFinStr,
           'duree_minutes': dureeRdv.toInt(),
           'location': locationData,
         };
         
+        debugPrint('[PaymentService] ===== Structure rendez_vous créée =====');
+        debugPrint('[PaymentService] - date: ${rendezVousData['date']}');
+        debugPrint('[PaymentService] - heure_debut: ${rendezVousData['heure_debut']}');
+        debugPrint('[PaymentService] - heure_fin: ${rendezVousData['heure_fin']}');
+        debugPrint('[PaymentService] - duree_minutes: ${rendezVousData['duree_minutes']}');
+        debugPrint('[PaymentService] - location: ${rendezVousData['location']}');
+        
         if (fraisDeplacement > 0) {
           rendezVousData['frais_deplacement'] = fraisDeplacement;
         }
         
-        return {
+        final recuPaiement = {
           'type_paiement': 'service',
           'type_service': 'prise_rdv',
           'service_id': serviceId,
           'rendez_vous': rendezVousData,
           'prix_rdv': prixRdv,
           'total_ttc': montant,
-          'date_reservation': formatDate(),
+          'date_reservation': dateStr // Jour sélectionné directement (lundi, mardi, etc.)
         };
+        
+        debugPrint('[PaymentService] ===== recu_paiement final pour prise_rdv =====');
+        debugPrint('[PaymentService] Date du rendez-vous dans recu_paiement: ${(recuPaiement['rendez_vous'] as Map<String, dynamic>?)?['date']}');
+        debugPrint('[PaymentService] JSON complet: ${jsonEncode(recuPaiement)}');
+        
+        return recuPaiement;
 
       case 'prestation_service':
         final unitePrix = champsPersonnalises['unite_prix']?.toString() ?? 'forfait';
@@ -369,7 +383,7 @@ class PaymentService {
             (adresseIntervention['ville']?.toString() ?? '').isNotEmpty;
         
         final adresseInterventionData = hasValidAddress
-            ? Map<String, dynamic>.from(adresseIntervention!)
+            ? Map<String, dynamic>.from(adresseIntervention as Map)
             : {
                 'rue': clientAddress?['adresse']?.toString() ?? '',
                 'ville': clientAddress?['ville']?.toString() ?? '',
@@ -491,26 +505,124 @@ class PaymentService {
       return DateTime.now().toUtc().toIso8601String().replaceAll(RegExp(r'\.\d{3}'), '');
     }
 
+    // Parser informations_supplementaires qui peut être un Map ou une String JSON
+    // IMPORTANT: Ce champ est obligatoire et doit toujours être un objet
+    // Si l'objet est vide, on met au moins une clé pour que Laravel l'accepte
+    Map<String, dynamic> parseInformationsSupplementaires(dynamic value) {
+      debugPrint('[PaymentService] Parsing informations_supplementaires: $value (type: ${value.runtimeType})');
+      
+      Map<String, dynamic> result;
+      
+      if (value == null) {
+        debugPrint('[PaymentService] informations_supplementaires est null');
+        result = {};
+      } else if (value is Map<String, dynamic>) {
+        debugPrint('[PaymentService] informations_supplementaires est Map<String, dynamic>: $value');
+        result = value;
+      } else if (value is Map) {
+        debugPrint('[PaymentService] informations_supplementaires est Map générique, conversion...');
+        result = Map<String, dynamic>.from(value.cast<dynamic, dynamic>());
+      } else if (value is String) {
+        debugPrint('[PaymentService] informations_supplementaires est String: $value');
+        if (value.isEmpty) {
+          result = {};
+        } else {
+          try {
+            final decoded = jsonDecode(value);
+            debugPrint('[PaymentService] JSON décodé: $decoded (type: ${decoded.runtimeType})');
+            if (decoded is Map<String, dynamic>) {
+              result = decoded;
+            } else if (decoded is Map) {
+              result = Map<String, dynamic>.from(decoded.cast<dynamic, dynamic>());
+            } else {
+              result = {};
+            }
+          } catch (e) {
+            debugPrint('[PaymentService] Erreur lors du parsing JSON: $e');
+            result = {};
+          }
+        }
+      } else {
+        debugPrint('[PaymentService] Type inattendu, fallback: {}');
+        result = {};
+      }
+      
+      // Si l'objet est vide, ajouter une clé pour que Laravel l'accepte
+      // Laravel peut rejeter un objet vide {}, donc on met au moins une clé
+      if (result.isEmpty) {
+        debugPrint('[PaymentService] Objet vide détecté, ajout d\'une clé par défaut');
+        result = {'_empty': true};
+      }
+      
+      debugPrint('[PaymentService] Résultat final: $result');
+      return result;
+    }
+
+    // Récupérer tache_id (peut être null)
+    int? tacheId;
+    final tacheIdValue = demande['tache_id'];
+    if (tacheIdValue != null) {
+      if (tacheIdValue is int) {
+        tacheId = tacheIdValue;
+      } else if (tacheIdValue is String && tacheIdValue.isNotEmpty) {
+        tacheId = int.tryParse(tacheIdValue);
+      } else if (tacheIdValue is num) {
+        tacheId = tacheIdValue.toInt();
+      }
+    }
+
+    // Parser informations_supplementaires AVANT de construire le recu_paiement
+    final informationsSupplementaires = parseInformationsSupplementaires(
+      demande['informations_supplementaires']
+    );
+    
+    debugPrint('[PaymentService] informations_supplementaires parsé: $informationsSupplementaires');
+    debugPrint('[PaymentService] Type: ${informationsSupplementaires.runtimeType}');
+    debugPrint('[PaymentService] Est vide: ${informationsSupplementaires.isEmpty}');
+    
+    // Construire l'objet demande avec informations_supplementaires toujours présent
+    final demandeData = <String, dynamic>{
+      'titre': demande['titre']?.toString() ?? '',
+      'description': demande['description']?.toString() ?? '',
+      'type_demande': demande['type_demande']?.toString() ?? '',
+      'priorite': demande['priorite']?.toString() ?? 'normale',
+      'tache_id': tacheId,
+    };
+    
+    // S'assurer que informations_supplementaires est toujours présent
+    // Même s'il est vide, on le force explicitement
+    demandeData['informations_supplementaires'] = informationsSupplementaires;
+    
+    debugPrint('[PaymentService] demandeData avant recu_paiement: $demandeData');
+    debugPrint('[PaymentService] informations_supplementaires dans demandeData: ${demandeData['informations_supplementaires']}');
+    debugPrint('[PaymentService] JSON de demandeData: ${jsonEncode(demandeData)}');
+    
     final recuPaiement = <String, dynamic>{
       'type_paiement': 'demande_agent',
       'demande_id': demandeId,
-      'demande': {
-        'titre': demande['titre']?.toString() ?? '',
-        'description': demande['description']?.toString() ?? '',
-        'type_demande': demande['type_demande']?.toString() ?? '',
-        'priorite': demande['priorite']?.toString() ?? '',
-        'tache_id': demande['tache_id'],
-        // informations_supplementaires est obligatoire, même si vide
-        'informations_supplementaires': demande['informations_supplementaires'] as Map<String, dynamic>? ?? {},
-      },
+      'demande': demandeData,
       'montant_demande': montant,
       'total_ttc': montant,
-      'date_demande': formatDate(demande['created_at']),
+      'date_demande': formatDate(demande['created_at'] ?? demande['date_creation']),
     };
+    
+    debugPrint('[PaymentService] Structure demande dans recu_paiement: ${jsonEncode(recuPaiement['demande'])}');
     
     body['recu_paiement'] = recuPaiement;
 
     debugPrint('[PaymentService] POST /paiements/initier (demande)');
+    debugPrint('[PaymentService] Demande ID: $demandeId');
+    debugPrint('[PaymentService] Montant: $montant');
+    debugPrint('[PaymentService] Structure demande dans recu_paiement:');
+    debugPrint('[PaymentService] - titre: ${recuPaiement['demande']['titre']}');
+    debugPrint('[PaymentService] - description: ${recuPaiement['demande']['description']}');
+    debugPrint('[PaymentService] - type_demande: ${recuPaiement['demande']['type_demande']}');
+    debugPrint('[PaymentService] - priorite: ${recuPaiement['demande']['priorite']}');
+    debugPrint('[PaymentService] - tache_id: ${recuPaiement['demande']['tache_id']}');
+    debugPrint('[PaymentService] - informations_supplementaires: ${recuPaiement['demande']['informations_supplementaires']}');
+    debugPrint('[PaymentService] - informations_supplementaires type: ${recuPaiement['demande']['informations_supplementaires'].runtimeType}');
+    debugPrint('[PaymentService] - informations_supplementaires isEmpty: ${(recuPaiement['demande']['informations_supplementaires'] as Map).isEmpty}');
+    debugPrint('[PaymentService] Recu paiement complet: ${jsonEncode(recuPaiement)}');
     debugPrint('[PaymentService] Body Map: $body');
     debugPrint('[PaymentService] Body JSON encodé: ${jsonEncode(body)}');
     

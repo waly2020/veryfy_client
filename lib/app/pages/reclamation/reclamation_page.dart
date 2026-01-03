@@ -17,17 +17,40 @@ class ReclamationPage extends StatefulWidget {
 
 class _ReclamationPageState extends State<ReclamationPage> {
   final ReclamationService _reclamationService = ReclamationService();
+  final ScrollController _scrollController = ScrollController();
 
   List<Map<String, dynamic>> _reclamations = [];
   bool _isLoading = true;
   bool _isRefreshing = false;
+  bool _isLoadingMore = false;
   String? _errorMessage;
   int? _clientId;
+  int _perPage = 10; // Par défaut 10 réclamations
+  bool _hasMore = true; // Indique s'il y a plus de réclamations à charger
 
   @override
   void initState() {
     super.initState();
     _loadReclamations();
+    // Écouter le scroll pour charger plus de réclamations
+    _scrollController.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    // Charger plus de réclamations quand on arrive près du bas
+    if (_scrollController.position.pixels >= 
+        _scrollController.position.maxScrollExtent - 200) {
+      if (!_isLoadingMore && _hasMore && !_isLoading) {
+        _loadMoreReclamations();
+      }
+    }
   }
 
   Future<void> _loadReclamations({bool isRefresh = false}) async {
@@ -35,6 +58,8 @@ class _ReclamationPageState extends State<ReclamationPage> {
       setState(() {
         _isRefreshing = true;
         _errorMessage = null;
+        _perPage = 10; // Réinitialiser à 10 lors du refresh
+        _hasMore = true;
       });
     } else {
       setState(() {
@@ -58,12 +83,21 @@ class _ReclamationPageState extends State<ReclamationPage> {
         return;
       }
 
-      final reclamations = await _reclamationService.fetchClientReclamations(clientId: clientId, page: 1, perPage: 50);
+      final reclamations = await _reclamationService.fetchClientReclamations(
+        clientId: clientId, 
+        page: 1, 
+        perPage: _perPage,
+      );
 
       if (!mounted) return;
+      
+      // Déterminer s'il y a plus de réclamations à charger
+      final hasMoreReclamations = reclamations.length >= _perPage;
+      
       setState(() {
         _reclamations = reclamations;
         _clientId = clientId;
+        _hasMore = hasMoreReclamations;
         _isLoading = false;
         _isRefreshing = false;
       });
@@ -93,6 +127,53 @@ class _ReclamationPageState extends State<ReclamationPage> {
           backgroundColor: AppColors.error,
         ),
       );
+    }
+  }
+
+  Future<void> _loadMoreReclamations() async {
+    if (_isLoadingMore || !_hasMore) return;
+
+    setState(() {
+      _isLoadingMore = true;
+    });
+
+    try {
+      final user = await SessionManager.getUser();
+      final clientId = user?['id'] as int?;
+
+      if (clientId == null) {
+        setState(() {
+          _isLoadingMore = false;
+        });
+        return;
+      }
+
+      // Augmenter per_page de 5 pour charger plus de réclamations
+      final newPerPage = _perPage + 5;
+
+      final reclamations = await _reclamationService.fetchClientReclamations(
+        clientId: clientId,
+        page: 1, // Toujours page 1, on augmente juste per_page
+        perPage: newPerPage,
+      );
+
+      if (!mounted) return;
+      
+      // Déterminer s'il y a plus de réclamations à charger
+      final hasMoreReclamations = reclamations.length >= newPerPage;
+      
+      setState(() {
+        _reclamations = reclamations;
+        _perPage = newPerPage;
+        _hasMore = hasMoreReclamations;
+        _isLoadingMore = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoadingMore = false;
+      });
+      debugPrint('[ReclamationPage] Erreur lors du chargement de plus de réclamations: $e');
     }
   }
 
@@ -197,10 +278,21 @@ class _ReclamationPageState extends State<ReclamationPage> {
     }
 
     return ListView.builder(
+      controller: _scrollController,
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(AppDimensions.screenPadding),
-      itemCount: _reclamations.length,
+      itemCount: _reclamations.length + (_isLoadingMore ? 1 : 0),
       itemBuilder: (context, index) {
+        // Afficher l'indicateur de chargement en bas
+        if (index == _reclamations.length) {
+          return const Padding(
+            padding: EdgeInsets.all(AppDimensions.spacingM),
+            child: Center(
+              child: CircularProgressIndicator(),
+            ),
+          );
+        }
+        
         final reclamation = _reclamations[index];
         return _buildComplaintCard(reclamation);
       },

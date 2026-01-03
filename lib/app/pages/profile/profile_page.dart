@@ -46,12 +46,8 @@ class _ProfilePageState extends State<ProfilePage> {
           child: Column(
             children: [
               _buildHeader(),
-              const SizedBox(height: AppDimensions.spacingL),
-              _buildStats(),
-              const SizedBox(height: AppDimensions.spacingL),
-              _buildQuickActions(),
-              const SizedBox(height: AppDimensions.spacingL),
-              _buildMenu(),
+              const SizedBox(height: AppDimensions.spacingXL),
+              _buildActions(),
               const SizedBox(height: AppDimensions.spacingXL),
             ],
           ),
@@ -75,25 +71,11 @@ class _ProfilePageState extends State<ProfilePage> {
       ),
       child: Column(
         children: [
-          Row(
-            children: [
-              Text(
-                'Mon Profil',
-                style: AppTextStyles.titleLarge.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const Spacer(),
-              IconButton(
-                onPressed: () {
-                  // TODO: Naviguer vers page paramètres
-                },
-                icon: Icon(
-                  Icons.settings,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-            ],
+          Text(
+            'Mon Profil',
+            style: AppTextStyles.titleLarge.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
           ),
           const SizedBox(height: AppDimensions.spacingL),
           CircleAvatar(
@@ -152,242 +134,38 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
             ],
           ),
-          const SizedBox(height: AppDimensions.spacingL),
-          OutlinedButton(
-            onPressed: () {
-              // TODO: Naviguer vers l'édition de profil
-            },
-            style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppDimensions.spacingXL,
-                vertical: AppDimensions.spacingM,
-              ),
-              side: BorderSide(color: AppColors.veryfyBlue),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-              ),
-            ),
-            child: Text(
-              'Modifier mon profil',
-              style: AppTextStyles.bodyMedium.copyWith(
-                color: AppColors.veryfyBlue,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
         ],
       ),
     );
   }
 
-  Widget _buildStats() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppDimensions.screenPadding),
-      child: Row(
-        children: [
-          Expanded(
-            child: _buildStatCard(
-              'Missions',
-              '12',
-              Icons.work,
-              Colors.blue,
-            ),
-          ),
-          const SizedBox(width: AppDimensions.spacingM),
-          Expanded(
-            child: _buildStatCard(
-              'En cours',
-              '3',
-              Icons.hourglass_empty,
-              Colors.orange,
-            ),
-          ),
-          const SizedBox(width: AppDimensions.spacingM),
-          Expanded(
-            child: _buildStatCard(
-              'Terminées',
-              '9',
-              Icons.check_circle,
-              AppColors.success,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatCard(String label, String value, IconData icon, Color color) {
-    return Container(
-      padding: const EdgeInsets.all(AppDimensions.spacingM),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Icon(icon, color: color, size: 32),
-          const SizedBox(height: AppDimensions.spacingS),
-          Text(
-            value,
-            style: AppTextStyles.titleLarge.copyWith(
-              fontWeight: FontWeight.bold,
-              color: color,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: AppTextStyles.bodySmall.copyWith(
-              color: AppColors.textSecondary,
-            ),
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildQuickActions() {
+  Widget _buildActions() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppDimensions.screenPadding),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Actions rapides',
-            style: AppTextStyles.titleMedium.copyWith(
-              fontWeight: FontWeight.bold,
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              onPressed: () => _showEditProfileDialog(context),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppDimensions.spacingXL,
+                  vertical: AppDimensions.spacingM,
+                ),
+                side: BorderSide(color: AppColors.veryfyBlue),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+                ),
+              ),
+              child: Text(
+                'Modifier mon profil',
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: AppColors.veryfyBlue,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ),
-          ),
-          const SizedBox(height: AppDimensions.spacingM),
-          Row(
-            children: [
-              Expanded(
-                child: _buildActionButton(
-                  'Mes missions',
-                  Icons.assignment,
-                  Colors.blue,
-                ),
-              ),
-              const SizedBox(width: AppDimensions.spacingM),
-              Expanded(
-                child: _buildActionButton(
-                  'Mes favoris',
-                  Icons.favorite,
-                  AppColors.error,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppDimensions.spacingM),
-          Row(
-            children: [
-              Expanded(
-                child: _buildActionButton(
-                  'Historique',
-                  Icons.history,
-                  Colors.purple,
-                ),
-              ),
-              const SizedBox(width: AppDimensions.spacingM),
-              Expanded(
-                child: _buildActionButton(
-                  'Aide & Support',
-                  Icons.help_outline,
-                  Colors.teal,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildActionButton(String label, IconData icon, Color color) {
-    return Container(
-      padding: const EdgeInsets.all(AppDimensions.spacingM),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Icon(icon, color: color, size: 32),
-          const SizedBox(height: AppDimensions.spacingS),
-          Text(
-            label,
-            style: AppTextStyles.bodyMedium.copyWith(
-              fontWeight: FontWeight.w500,
-            ),
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMenu() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppDimensions.screenPadding),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Paramètres',
-            style: AppTextStyles.titleMedium.copyWith(
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: AppDimensions.spacingM),
-          _buildMenuItem(
-            'Informations personnelles',
-            Icons.person_outline,
-            () {},
-          ),
-          _buildMenuItem(
-            'Adresses',
-            Icons.location_on_outlined,
-            () {},
-          ),
-          _buildMenuItem(
-            'Moyens de paiement',
-            Icons.payment,
-            () {},
-          ),
-          _buildMenuItem(
-            'Notifications',
-            Icons.notifications_outlined,
-            () {},
-          ),
-          _buildMenuItem(
-            'Confidentialité',
-            Icons.lock_outline,
-            () {},
-          ),
-          _buildMenuItem(
-            'Langue',
-            Icons.language,
-            () {},
-          ),
-          _buildMenuItem(
-            'À propos',
-            Icons.info_outline,
-            () {},
           ),
           const SizedBox(height: AppDimensions.spacingM),
           _buildMenuItem(
@@ -481,6 +259,316 @@ class _ProfilePageState extends State<ProfilePage> {
         _isLoggingOut = false;
       });
     }
+  }
+
+  void _showEditProfileDialog(BuildContext context) {
+    if (_user == null) return;
+
+    final clientId = _user!['id'] as int?;
+    if (clientId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Impossible de récupérer votre ID utilisateur'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+
+    final nomController = TextEditingController(text: _user!['nom']?.toString() ?? '');
+    final prenomController = TextEditingController(text: _user!['prenom']?.toString() ?? '');
+    final emailController = TextEditingController(text: _user!['email']?.toString() ?? '');
+    final telephoneController = TextEditingController(text: _user!['telephone']?.toString() ?? '');
+    final adresseController = TextEditingController(text: _user!['adresse']?.toString() ?? '');
+    final villeController = TextEditingController(text: _user!['ville']?.toString() ?? '');
+    final passwordController = TextEditingController();
+    final passwordConfirmationController = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        bool isSubmitting = false;
+
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return Padding(
+              padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+              child: Container(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.of(context).size.height * 0.9,
+                ),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.only(
+                    topLeft: Radius.circular(AppDimensions.radiusL),
+                    topRight: Radius.circular(AppDimensions.radiusL),
+                  ),
+                ),
+                child: Form(
+                  key: formKey,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(AppDimensions.screenPadding),
+                        decoration: BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(color: AppColors.border),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Text(
+                              'Modifier mon profil',
+                              style: AppTextStyles.titleLarge.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const Spacer(),
+                            IconButton(
+                              onPressed: isSubmitting ? null : () => Navigator.pop(sheetContext),
+                              icon: const Icon(Icons.close),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Flexible(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.all(AppDimensions.screenPadding),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              TextFormField(
+                                controller: nomController,
+                                decoration: const InputDecoration(
+                                  labelText: 'Nom',
+                                  border: OutlineInputBorder(),
+                                ),
+                                validator: (value) {
+                                  if (value == null || value.trim().isEmpty) {
+                                    return 'Le nom est requis';
+                                  }
+                                  return null;
+                                },
+                              ),
+                              const SizedBox(height: AppDimensions.spacingM),
+                              TextFormField(
+                                controller: prenomController,
+                                decoration: const InputDecoration(
+                                  labelText: 'Prénom',
+                                  border: OutlineInputBorder(),
+                                ),
+                                validator: (value) {
+                                  if (value == null || value.trim().isEmpty) {
+                                    return 'Le prénom est requis';
+                                  }
+                                  return null;
+                                },
+                              ),
+                              const SizedBox(height: AppDimensions.spacingM),
+                              TextFormField(
+                                controller: emailController,
+                                decoration: const InputDecoration(
+                                  labelText: 'Email',
+                                  border: OutlineInputBorder(),
+                                ),
+                                keyboardType: TextInputType.emailAddress,
+                                validator: (value) {
+                                  if (value == null || value.trim().isEmpty) {
+                                    return 'L\'email est requis';
+                                  }
+                                  if (!value.contains('@')) {
+                                    return 'Email invalide';
+                                  }
+                                  return null;
+                                },
+                              ),
+                              const SizedBox(height: AppDimensions.spacingM),
+                              TextFormField(
+                                controller: telephoneController,
+                                decoration: const InputDecoration(
+                                  labelText: 'Téléphone',
+                                  border: OutlineInputBorder(),
+                                ),
+                                keyboardType: TextInputType.phone,
+                              ),
+                              const SizedBox(height: AppDimensions.spacingM),
+                              TextFormField(
+                                controller: adresseController,
+                                decoration: const InputDecoration(
+                                  labelText: 'Adresse',
+                                  border: OutlineInputBorder(),
+                                ),
+                                maxLines: 2,
+                              ),
+                              const SizedBox(height: AppDimensions.spacingM),
+                              TextFormField(
+                                controller: villeController,
+                                decoration: const InputDecoration(
+                                  labelText: 'Ville',
+                                  border: OutlineInputBorder(),
+                                ),
+                              ),
+                              const SizedBox(height: AppDimensions.spacingL),
+                              const Divider(),
+                              const SizedBox(height: AppDimensions.spacingM),
+                              Text(
+                                'Changer le mot de passe (optionnel)',
+                                style: AppTextStyles.bodyMedium.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: AppDimensions.spacingM),
+                              TextFormField(
+                                controller: passwordController,
+                                decoration: const InputDecoration(
+                                  labelText: 'Nouveau mot de passe',
+                                  border: OutlineInputBorder(),
+                                ),
+                                obscureText: true,
+                                validator: (value) {
+                                  if (value != null && value.isNotEmpty && value.length < 8) {
+                                    return 'Le mot de passe doit contenir au moins 8 caractères';
+                                  }
+                                  return null;
+                                },
+                              ),
+                              const SizedBox(height: AppDimensions.spacingM),
+                              TextFormField(
+                                controller: passwordConfirmationController,
+                                decoration: const InputDecoration(
+                                  labelText: 'Confirmer le nouveau mot de passe',
+                                  border: OutlineInputBorder(),
+                                ),
+                                obscureText: true,
+                                validator: (value) {
+                                  if (passwordController.text.isNotEmpty) {
+                                    if (value == null || value != passwordController.text) {
+                                      return 'Les mots de passe ne correspondent pas';
+                                    }
+                                  }
+                                  return null;
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.all(AppDimensions.screenPadding),
+                        decoration: BoxDecoration(
+                          border: Border(
+                            top: BorderSide(color: AppColors.border),
+                          ),
+                        ),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            onPressed: isSubmitting
+                                ? null
+                                : () async {
+                                    if (!formKey.currentState!.validate()) {
+                                      return;
+                                    }
+
+                                    setModalState(() {
+                                      isSubmitting = true;
+                                    });
+
+                                    try {
+                                      await _authService.updateClient(
+                                        clientId: clientId,
+                                        nom: nomController.text.trim(),
+                                        prenom: prenomController.text.trim(),
+                                        email: emailController.text.trim(),
+                                        telephone: telephoneController.text.trim().isEmpty
+                                            ? null
+                                            : telephoneController.text.trim(),
+                                        adresse: adresseController.text.trim().isEmpty
+                                            ? null
+                                            : adresseController.text.trim(),
+                                        ville: villeController.text.trim().isEmpty
+                                            ? null
+                                            : villeController.text.trim(),
+                                        password: passwordController.text.trim().isEmpty
+                                            ? null
+                                            : passwordController.text.trim(),
+                                        passwordConfirmation:
+                                            passwordConfirmationController.text.trim().isEmpty
+                                                ? null
+                                                : passwordConfirmationController.text.trim(),
+                                      );
+
+                                      if (!mounted) return;
+                                      Navigator.pop(sheetContext);
+                                      _loadUser();
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(
+                                            content: Text('Profil mis à jour avec succès'),
+                                            backgroundColor: AppColors.success,
+                                          ),
+                                        );
+                                      }
+                                    } on ApiException catch (e) {
+                                      setModalState(() {
+                                        isSubmitting = false;
+                                      });
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            content: Text(e.message),
+                                            backgroundColor: AppColors.error,
+                                          ),
+                                        );
+                                      }
+                                    } catch (e) {
+                                      setModalState(() {
+                                        isSubmitting = false;
+                                      });
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(
+                                            content: Text('Une erreur est survenue lors de la mise à jour'),
+                                            backgroundColor: AppColors.error,
+                                          ),
+                                        );
+                                      }
+                                    }
+                                  },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.veryfyBlue,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: AppDimensions.spacingM),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+                              ),
+                            ),
+                            child: isSubmitting
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                  )
+                                : const Text(
+                                    'Enregistrer',
+                                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                                  ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   String _formatName() {

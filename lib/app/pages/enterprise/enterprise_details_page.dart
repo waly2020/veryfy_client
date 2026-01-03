@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../../config/app_config.dart';
-import '../../services/api_client.dart';
 import '../../services/enterprise_service.dart';
 import '../../services/payment_service.dart';
 import '../../services/session_manager.dart';
@@ -124,8 +123,6 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
       return;
     }
 
-    debugPrint('[EnterpriseDetailsPage] ===== Récupération des données depuis l\'API pour l\'entreprise $enterpriseId =====');
-    
     // Récupérer l'entreprise avec ses services en un seul appel
     try {
       final data = await _enterpriseService.fetchEnterpriseWithServices(enterpriseId);
@@ -136,9 +133,6 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
       final entreprise = data['entreprise'] as Map<String, dynamic>? ?? {};
       final services = data['services'] as List<dynamic>? ?? [];
       
-      debugPrint('[EnterpriseDetailsPage] Entreprise récupérée: ${entreprise['nom']}');
-      debugPrint('[EnterpriseDetailsPage] ${services.length} services récupérés');
-      
       // Convertir les services en List<Map<String, dynamic>>
       final servicesList = services
           .whereType<dynamic>()
@@ -146,20 +140,6 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
               ? item
               : Map<String, dynamic>.from((item as Map).cast()))
           .toList();
-      
-      // Log pour vérifier si les documents sont présents
-      for (var service in servicesList.take(3)) {
-        final serviceId = service['id'];
-        final documents = service['documents'];
-        debugPrint('[EnterpriseDetailsPage] Service $serviceId - Documents présents: ${documents != null}');
-        if (documents != null && documents is List) {
-          debugPrint('[EnterpriseDetailsPage] Service $serviceId - Nombre de documents: ${documents.length}');
-          if (documents.isNotEmpty) {
-            final firstDoc = documents.first;
-            debugPrint('[EnterpriseDetailsPage] Service $serviceId - Premier document: $firstDoc');
-          }
-        }
-      }
       
       setState(() {
         // Mettre à jour les données de l'entreprise
@@ -174,17 +154,12 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
         _isLoadingServices = false;
       });
       
-      debugPrint('[EnterpriseDetailsPage] Services mis à jour dans l\'état: ${servicesList.length} services');
-      
       // Récupérer les autres données en parallèle (stats et employés)
       await Future.wait([
         _fetchEnterpriseStats(enterpriseId),
         _fetchEnterpriseEmployees(enterpriseId),
       ]);
-      
-      debugPrint('[EnterpriseDetailsPage] ===== Toutes les données récupérées avec succès =====');
     } catch (e) {
-      debugPrint('[EnterpriseDetailsPage] Erreur lors de la récupération: $e');
       if (!mounted) return;
       setState(() {
         _isLoadingDetail = false;
@@ -198,7 +173,6 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
 
   Future<void> _fetchEnterpriseStats(int enterpriseId) async {
     try {
-      debugPrint('[EnterpriseDetailsPage] Appel API fetchEnterpriseDashboard pour l\'entreprise $enterpriseId');
       final response = await _enterpriseService.fetchEnterpriseDashboard(enterpriseId);
       if (!mounted) return;
       setState(() {
@@ -206,9 +180,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
         _dashboardData = response;
         _isLoadingStats = false;
       });
-      debugPrint('[EnterpriseDetailsPage] Statistiques récupérées avec succès');
     } catch (e) {
-      debugPrint('[EnterpriseDetailsPage] Erreur lors de la récupération des statistiques: $e');
       if (!mounted) return;
       setState(() {
         _dashboardData = null;
@@ -219,7 +191,6 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
 
   Future<void> _fetchEnterpriseEmployees(int enterpriseId) async {
     try {
-      debugPrint('[EnterpriseDetailsPage] Appel API fetchEnterpriseEmployees pour l\'entreprise $enterpriseId');
       final employees = await _enterpriseService.fetchEnterpriseEmployees(enterpriseId);
       if (!mounted) return;
       setState(() {
@@ -227,9 +198,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
         _enterpriseEmployees = employees;
         _isLoadingEmployers = false;
       });
-      debugPrint('[EnterpriseDetailsPage] ${employees.length} employés récupérés avec succès');
     } catch (e) {
-      debugPrint('[EnterpriseDetailsPage] Erreur lors de la récupération des employés: $e');
       if (!mounted) return;
       setState(() {
         _enterpriseEmployees = const [];
@@ -1107,7 +1076,6 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
     try {
       champs = _parseChampsPersonnalises(service);
     } catch (e) {
-      debugPrint('[EnterpriseDetailsPage] Erreur lors du parsing de champs_personnalises: $e');
       champs = {};
     }
     final nomService = service['nom']?.toString() ?? 'Service';
@@ -1586,7 +1554,6 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
     try {
       location = _parseMapOrJson(champs['location']);
     } catch (e) {
-      debugPrint('[EnterpriseDetailsPage] Erreur lors du parsing de location: $e');
       location = null;
     }
     
@@ -1613,7 +1580,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
             .toList();
       }
     } catch (e) {
-      debugPrint('[EnterpriseDetailsPage] Erreur lors du parsing de jours_ouverture: $e');
+      // Ignore parse errors
     }
     
     if (joursOuverture.isEmpty) {
@@ -1674,9 +1641,6 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
       'dimanche': 'Dimanche',
     };
     
-    // Debug pour vérifier la valeur actuelle
-    debugPrint('[EnterpriseDetailsPage] _buildJourSelector appelé avec _selectedRdvJour: $_selectedRdvJour');
-    
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1713,16 +1677,10 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
           final isSelected = _selectedRdvJour != null && 
               _selectedRdvJour!.toLowerCase() == jour.toLowerCase();
           
-          debugPrint('[EnterpriseDetailsPage] Jour: $jour, isSelected: $isSelected, _selectedRdvJour: $_selectedRdvJour');
-          
           return GestureDetector(
             key: ValueKey('jour_$jour'),
             behavior: HitTestBehavior.opaque,
             onTap: ouvert ? () {
-              debugPrint('[EnterpriseDetailsPage] === TAP SUR JOUR ===');
-              debugPrint('[EnterpriseDetailsPage] Jour tapé: $jour');
-              debugPrint('[EnterpriseDetailsPage] Ancien jour sélectionné: $_selectedRdvJour');
-              
               // IMPORTANT: Utiliser setModalState pour mettre à jour la modal
               setModalState(() {
                 // Mettre à jour l'état DANS le callback de setModalState
@@ -1742,10 +1700,6 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
                   _selectedRdvCreneau = null;
                 }
               });
-              
-              debugPrint('[EnterpriseDetailsPage] Nouveau jour sélectionné: $_selectedRdvJour');
-              debugPrint('[EnterpriseDetailsPage] Créneau sélectionné: $_selectedRdvCreneau');
-              debugPrint('[EnterpriseDetailsPage] setModalState appelé avec succès');
             } : null,
             child: Material(
               color: Colors.transparent,
@@ -2115,7 +2069,8 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
       daysToAdd = 7;
     }
     
-    return now.add(Duration(days: daysToAdd));
+    final resultDate = now.add(Duration(days: daysToAdd));
+    return resultDate;
   }
 
   Map<String, dynamic>? _parseMapOrJson(dynamic value) {
@@ -2140,13 +2095,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
     num? montantTotal,
     Map<String, dynamic> service,
   ) async {
-    debugPrint('[EnterpriseDetailsPage] _handlePaymentConfirmation appelé');
-    debugPrint('[EnterpriseDetailsPage] Type service: $typeService');
-    debugPrint('[EnterpriseDetailsPage] Montant total: $montantTotal');
-    debugPrint('[EnterpriseDetailsPage] Service: $service');
-    
     if (montantTotal == null && typeService != 'prise_rdv') {
-      debugPrint('[EnterpriseDetailsPage] Erreur: montantTotal est null');
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Impossible de déterminer le montant du paiement'),
@@ -2163,9 +2112,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
 
     // Récupérer les informations du client connecté
     final user = await SessionManager.getUser();
-    debugPrint('[EnterpriseDetailsPage] User récupéré: $user');
     final clientId = user?['id'] as int?;
-    debugPrint('[EnterpriseDetailsPage] Client ID: $clientId');
     
     // Préparer l'adresse du client pour la livraison
     Map<String, dynamic>? clientAddress;
@@ -2181,13 +2128,10 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
         };
       }
     }
-    debugPrint('[EnterpriseDetailsPage] Client address: $clientAddress');
     
     final serviceId = service['id'] as int?;
-    debugPrint('[EnterpriseDetailsPage] Service ID: $serviceId');
     
     if (serviceId == null) {
-      debugPrint('[EnterpriseDetailsPage] Erreur: serviceId est null');
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Informations de service invalides'),
@@ -2198,7 +2142,6 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
     }
     
     if (clientId == null) {
-      debugPrint('[EnterpriseDetailsPage] Erreur: clientId est null');
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Vous devez être connecté pour effectuer un paiement'),
@@ -2226,8 +2169,6 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
       }
       phone = user['telephone']?.toString();
     }
-    debugPrint('[EnterpriseDetailsPage] Payer name: $payerName');
-    debugPrint('[EnterpriseDetailsPage] Phone: $phone');
 
     // Fermer la modal
     Navigator.pop(context);
@@ -2243,20 +2184,9 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
     );
 
     try {
-      debugPrint('[EnterpriseDetailsPage] Appel initiatePayment avec:');
-      debugPrint('[EnterpriseDetailsPage] - montant: $montantTotal');
-      debugPrint('[EnterpriseDetailsPage] - serviceId: $serviceId');
-      debugPrint('[EnterpriseDetailsPage] - entrepriseId: null');
-      debugPrint('[EnterpriseDetailsPage] - clientId: $clientId');
-      debugPrint('[EnterpriseDetailsPage] - description: ${service['nom']?.toString()}');
-      debugPrint('[EnterpriseDetailsPage] - payerName: $payerName');
-      debugPrint('[EnterpriseDetailsPage] - phone: $phone');
-      debugPrint('[EnterpriseDetailsPage] - raisonSociale: $raisonSociale');
-      
       // S'assurer que le montant est valide
       final montantFinal = montantTotal ?? 0.0;
       if (montantFinal <= 0 && typeService != 'prise_rdv') {
-        debugPrint('[EnterpriseDetailsPage] Erreur: montant final invalide: $montantFinal');
         if (!mounted) return;
         Navigator.pop(context); // Fermer le dialog de chargement
         ScaffoldMessenger.of(context).showSnackBar(
@@ -2267,8 +2197,6 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
         );
         return;
       }
-      
-      debugPrint('[EnterpriseDetailsPage] Montant final à envoyer: $montantFinal');
       
       // Récupérer l'entreprise_id du service
       final entrepriseId = service['entreprise_id'] is int
@@ -2284,7 +2212,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
         final dateRdv = _calculateNextDateForDay(_selectedRdvJour!);
         
         rdvData = {
-          'date': dateRdv,
+          'date': dateRdv, // DateTime object - IMPORTANT: doit correspondre au jour sélectionné
           'jour': _selectedRdvJour!,
           'heure_debut': _selectedRdvCreneau!['debut']?.toString() ?? '',
           'heure_fin': _selectedRdvCreneau!['fin']?.toString() ?? '',
@@ -2308,22 +2236,14 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
         rdvData: rdvData,
       );
 
-      debugPrint('[EnterpriseDetailsPage] Payment data reçue: $paymentData');
-
       // Fermer l'indicateur de chargement
       if (!mounted) return;
       Navigator.pop(context);
 
       final redirectUrl = paymentData['redirect_url'] as String?;
       final referenceTransaction = paymentData['reference_transaction'] as String?;
-      final paymentId = paymentData['paiement']?['id'] as int?;
-      
-      debugPrint('[EnterpriseDetailsPage] Redirect URL: $redirectUrl');
-      debugPrint('[EnterpriseDetailsPage] Reference transaction: $referenceTransaction');
-      debugPrint('[EnterpriseDetailsPage] Payment ID: $paymentId');
 
       if (redirectUrl == null || redirectUrl.isEmpty) {
-        debugPrint('[EnterpriseDetailsPage] Erreur: redirectUrl est null ou vide');
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -2347,17 +2267,6 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
 
       // TODO: Rafraîchir les données si nécessaire
     } catch (e) {
-      debugPrint('[EnterpriseDetailsPage] Exception lors de l\'initiation du paiement: $e');
-      debugPrint('[EnterpriseDetailsPage] Type d\'exception: ${e.runtimeType}');
-      
-      if (e is ApiException) {
-        debugPrint('[EnterpriseDetailsPage] ApiException - Message: ${e.message}');
-        debugPrint('[EnterpriseDetailsPage] ApiException - Status code: ${e.statusCode}');
-        debugPrint('[EnterpriseDetailsPage] ApiException - Body: ${e.body}');
-      } else {
-        debugPrint('[EnterpriseDetailsPage] Stack trace: ${StackTrace.current}');
-      }
-      
       // Fermer l'indicateur de chargement
       if (!mounted) return;
       Navigator.pop(context);
@@ -2488,7 +2397,6 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
   ) {
     // Récupérer les documents du service
     final documents = service['documents'] as List<dynamic>?;
-    debugPrint('[EnterpriseDetailsPage] Service ${service['id']} - Documents: $documents');
     
     // Filtrer les documents pour ne garder que les images
     final imageDocuments = documents != null
@@ -2502,26 +2410,20 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
             .whereType<Map<String, dynamic>>()
             .where((doc) {
               final isImage = _isImageDocument(doc);
-              debugPrint('[EnterpriseDetailsPage] Document ${doc['id']} - extension: ${doc['extension']}, isImage: $isImage');
               return isImage;
             })
             .toList()
         : <Map<String, dynamic>>[];
-    
-    debugPrint('[EnterpriseDetailsPage] Service ${service['id']} - Image documents trouvés: ${imageDocuments.length}');
     
     // Construire les URLs des images
     final imageUrls = imageDocuments
         .map((doc) {
           final chemin = doc['chemin_fichier']?.toString();
           final url = _buildImageUrl(chemin);
-          debugPrint('[EnterpriseDetailsPage] Document ${doc['id']} - chemin: $chemin, URL: $url');
           return url;
         })
         .where((url) => url.isNotEmpty)
         .toList();
-    
-    debugPrint('[EnterpriseDetailsPage] Service ${service['id']} - URLs d\'images finales: $imageUrls');
     
     final typeService = service['type_service']?.toString() ?? '';
     final buttonText = _getReservationConfirmButtonText(typeService);
