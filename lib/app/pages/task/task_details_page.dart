@@ -305,17 +305,10 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> with SingleTickerProv
   }
 
   void _showRequestAgentDialog(BuildContext context) {
-    final entrepriseId = (_task['entreprise_id'] is int)
-        ? _task['entreprise_id'] as int
-        : (_task['entreprise'] is Map<String, dynamic>
-            ? (_task['entreprise']['id'] as int?)
-            : null);
-
     CreateRequestDialog.show(
       context,
       title: 'Demander un agent',
       defaultType: 'intervention',
-      defaultEntrepriseId: entrepriseId,
       defaultTacheId: widget.taskId,
       onRequestCreated: () {
         _loadTask(isRefresh: true);
