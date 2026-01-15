@@ -14,12 +14,10 @@ class AppTheme {
         primary: AppColors.veryfyBlue,
         secondary: AppColors.veryfyRed,
         surface: AppColors.surface,
-        background: AppColors.background,
         error: AppColors.error,
         onPrimary: AppColors.buttonText,
         onSecondary: AppColors.buttonText,
         onSurface: AppColors.textPrimary,
-        onBackground: AppColors.textPrimary,
         onError: AppColors.buttonText,
       ),
       

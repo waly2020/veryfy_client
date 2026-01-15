@@ -220,7 +220,7 @@ class _PaymentsPageState extends State<PaymentsPage> {
         color: AppColors.surface,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 4,
             offset: const Offset(0, 2),
           ),
@@ -359,7 +359,7 @@ class _PaymentsPageState extends State<PaymentsPage> {
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
+            color: Colors.black.withValues(alpha: 0.03),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -388,7 +388,7 @@ class _PaymentsPageState extends State<PaymentsPage> {
                       width: 48,
                       height: 48,
                       decoration: BoxDecoration(
-                        color: _getPaymentTypeColor(typePaiement).withOpacity(0.1),
+                        color: _getPaymentTypeColor(typePaiement).withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(AppDimensions.radiusS),
                       ),
                       child: Icon(
@@ -457,10 +457,10 @@ class _PaymentsPageState extends State<PaymentsPage> {
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: statusData.color.withOpacity(0.1),
+                        color: statusData.color.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(AppDimensions.radiusL),
                         border: Border.all(
-                          color: statusData.color.withOpacity(0.3),
+                          color: statusData.color.withValues(alpha: 0.3),
                           width: 1,
                         ),
                       ),
@@ -790,7 +790,7 @@ class _PaymentsPageState extends State<PaymentsPage> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: statusData.color.withOpacity(0.1),
+                  color: statusData.color.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(AppDimensions.radiusS),
                 ),
                 child: Text(
@@ -1106,7 +1106,7 @@ class _PaymentsPageState extends State<PaymentsPage> {
                     ],
                   ),
                 );
-              }).toList(),
+              }),
             ],
           ],
           if (intervention != null) ...[

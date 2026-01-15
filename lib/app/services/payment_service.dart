@@ -68,8 +68,21 @@ class PaymentService {
     Map<String, dynamic>? clientAddress,
     Map<String, dynamic>? rdvData,
   }) async {
+    // Construire le recu_paiement pour obtenir le montant correctement calculé
+    final recuPaiement = _buildRecuPaiementForService(
+      typeService: typeService,
+      serviceId: serviceId,
+      montant: montant,
+      champsPersonnalises: champsPersonnalises,
+      clientAddress: clientAddress,
+      rdvData: rdvData,
+    );
+    
+    // Utiliser le total_ttc du recu_paiement comme montant final pour s'assurer de la cohérence
+    final montantFinal = recuPaiement['total_ttc'] as num? ?? montant;
+    
     final body = <String, dynamic>{
-      'montant': montant,
+      'montant': montantFinal,
       'type_paiement': 'service',
       'service_id': serviceId,
     };
@@ -95,15 +108,7 @@ class PaymentService {
       body['raisonSociale'] = raisonSociale;
     }
 
-    // Construire le recu_paiement selon le type de service
-    final recuPaiement = _buildRecuPaiementForService(
-      typeService: typeService,
-      serviceId: serviceId,
-      montant: montant,
-      champsPersonnalises: champsPersonnalises,
-      clientAddress: clientAddress,
-      rdvData: rdvData,
-    );
+    // Le recu_paiement a déjà été construit ci-dessus
     body['recu_paiement'] = recuPaiement;
 
     debugPrint('[PaymentService] POST /paiements/initier (service)');
@@ -234,9 +239,20 @@ class PaymentService {
         
         // Parser deplacement qui peut être un Map ou une String JSON
         final deplacement = _parseMapOrJson(location?['deplacement']);
-        final fraisDeplacement = locationType == 'domicile' 
-            ? (_parseToNum(deplacement?['frais_deplacement']) ?? 0)
-            : 0;
+        
+        // Les frais de déplacement s'appliquent seulement si :
+        // 1. Location type = domicile
+        // 2. deplacement.inclus = true
+        // 3. frais_deplacement existe et > 0
+        num fraisDeplacement = 0;
+        if (locationType == 'domicile' && 
+            deplacement != null && 
+            deplacement['inclus'] == true) {
+          final frais = _parseToNum(deplacement['frais_deplacement']);
+          if (frais != null && frais > 0) {
+            fraisDeplacement = frais;
+          }
+        }
         
         final locationData = <String, dynamic>{
           'type': locationType,
@@ -305,9 +321,25 @@ class PaymentService {
         debugPrint('[PaymentService] - duree_minutes: ${rendezVousData['duree_minutes']}');
         debugPrint('[PaymentService] - location: ${rendezVousData['location']}');
         
+        // Ajouter les frais de déplacement au rendez-vous si applicables
         if (fraisDeplacement > 0) {
           rendezVousData['frais_deplacement'] = fraisDeplacement;
         }
+        
+        // Calculer explicitement le total_ttc pour s'assurer de la cohérence
+        // total_ttc = prix_rdv + frais_deplacement (si applicable)
+        final totalTtc = prixRdv + fraisDeplacement;
+        
+        // Vérifier que le montant passé correspond au calcul attendu
+        // Si ce n'est pas le cas, on utilise le calcul explicite
+        final montantFinal = (montant == prixRdv + fraisDeplacement) ? montant : totalTtc;
+        
+        debugPrint('[PaymentService] Calcul total_ttc:');
+        debugPrint('[PaymentService] - prix_rdv: $prixRdv');
+        debugPrint('[PaymentService] - frais_deplacement: $fraisDeplacement');
+        debugPrint('[PaymentService] - total_ttc calculé: $totalTtc');
+        debugPrint('[PaymentService] - montant reçu: $montant');
+        debugPrint('[PaymentService] - montant final utilisé: $montantFinal');
         
         final recuPaiement = {
           'type_paiement': 'service',
@@ -315,8 +347,8 @@ class PaymentService {
           'service_id': serviceId,
           'rendez_vous': rendezVousData,
           'prix_rdv': prixRdv,
-          'total_ttc': montant,
-          'date_reservation': dateStr // Jour sélectionné directement (lundi, mardi, etc.)
+          'total_ttc': montantFinal,
+          'date_reservation': formatDate()
         };
         
         debugPrint('[PaymentService] ===== recu_paiement final pour prise_rdv =====');

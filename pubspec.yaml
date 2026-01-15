@@ -39,6 +39,16 @@ dependencies:
   flutter_inappwebview: ^6.1.5
   curved_navigation_bar: ^1.0.6
 
+  # Firebase
+  firebase_core: ^3.6.0
+  firebase_auth: ^5.3.1
+  
+  # Country Picker
+  country_picker: ^2.0.27
+  
+  # Smart Auth pour la récupération automatique du code SMS
+  smart_auth: ^3.2.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

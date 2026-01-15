@@ -211,7 +211,7 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> with SingleTickerProv
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                      colors: [statusColor, statusColor.withOpacity(0.7)],
+                      colors: [statusColor, statusColor.withValues(alpha: 0.7)],
                   ),
                 ),
                 child: Column(
@@ -220,7 +220,7 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> with SingleTickerProv
                     Icon(
                       Icons.work,
                       size: 60,
-                      color: Colors.white.withOpacity(0.8),
+                      color: Colors.white.withValues(alpha: 0.8),
                     ),
                     const SizedBox(height: AppDimensions.spacingS),
                     Container(
@@ -229,7 +229,7 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> with SingleTickerProv
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.2),
+                        color: Colors.white.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(AppDimensions.radiusL),
                       ),
                       child: Text(
@@ -518,7 +518,7 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> with SingleTickerProv
               children: [
                 CircleAvatar(
                   radius: 25,
-                  backgroundColor: AppColors.veryfyBlue.withOpacity(0.1),
+                  backgroundColor: AppColors.veryfyBlue.withValues(alpha: 0.1),
                   child: Text(
                   client != null
                       ? '${client['prenom']?.toString().substring(0, 1) ?? ''}${client['nom']?.toString().substring(0, 1) ?? ''}'.toUpperCase()
@@ -740,7 +740,7 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> with SingleTickerProv
       child: Row(
             children: [
               CircleAvatar(
-                backgroundColor: AppColors.veryfyBlue.withOpacity(0.1),
+                backgroundColor: AppColors.veryfyBlue.withValues(alpha: 0.1),
             child: Icon(icon, color: AppColors.veryfyBlue),
                 ),
           const SizedBox(width: AppDimensions.spacingM),

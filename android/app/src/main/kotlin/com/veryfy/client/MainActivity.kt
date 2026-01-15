@@ -1,4 +1,4 @@
-package com.example.veryfy_client
+package com.veryfy.client
 
 import io.flutter.embedding.android.FlutterActivity
 
