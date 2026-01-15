@@ -318,7 +318,7 @@ class _ReclamationPageState extends State<ReclamationPage> {
         border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 4,
             offset: const Offset(0, 2),
           ),
@@ -339,7 +339,7 @@ class _ReclamationPageState extends State<ReclamationPage> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: statusData.color.withOpacity(0.1),
+                    color: statusData.color.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(AppDimensions.radiusL),
                   ),
                   child: Text(
@@ -365,7 +365,7 @@ class _ReclamationPageState extends State<ReclamationPage> {
                   priorite.isNotEmpty ? priorite.toUpperCase() : category,
                   style: AppTextStyles.bodySmall.copyWith(color: AppColors.veryfyBlue),
                 ),
-                backgroundColor: AppColors.veryfyBlue.withOpacity(0.1),
+                backgroundColor: AppColors.veryfyBlue.withValues(alpha: 0.1),
                 visualDensity: VisualDensity.compact,
               ),
               const Spacer(),
@@ -428,6 +428,8 @@ class _ReclamationPageState extends State<ReclamationPage> {
 
         return StatefulBuilder(
           builder: (context, setModalState) {
+            // Capturer le context du State parent dans le StatefulBuilder
+            final stateParentContext = this.context;
             return Padding(
               padding: EdgeInsets.only(bottom: MediaQuery.of(sheetContext).viewInsets.bottom),
               child: Container(
@@ -491,7 +493,7 @@ class _ReclamationPageState extends State<ReclamationPage> {
                         ),
                         const SizedBox(height: AppDimensions.spacingM),
                         DropdownButtonFormField<String>(
-                          value: selectedPriorite,
+                          initialValue: selectedPriorite,
                           decoration: const InputDecoration(
                             labelText: 'Priorité',
                           ),
@@ -541,7 +543,8 @@ class _ReclamationPageState extends State<ReclamationPage> {
                                       setModalState(() {
                                         isSubmitting = false;
                                       });
-                                      ScaffoldMessenger.of(this.context).showSnackBar(
+                                      if (!mounted) return;
+                                      ScaffoldMessenger.of(stateParentContext).showSnackBar(
                                         SnackBar(
                                           content: Text(e.message),
                                           backgroundColor: AppColors.error,
@@ -551,7 +554,8 @@ class _ReclamationPageState extends State<ReclamationPage> {
                                       setModalState(() {
                                         isSubmitting = false;
                                       });
-                                      ScaffoldMessenger.of(this.context).showSnackBar(
+                                      if (!mounted) return;
+                                      ScaffoldMessenger.of(stateParentContext).showSnackBar(
                                         const SnackBar(
                                           content: Text('Impossible d\'envoyer la réclamation pour le moment.'),
                                           backgroundColor: AppColors.error,
@@ -581,6 +585,7 @@ class _ReclamationPageState extends State<ReclamationPage> {
     );
 
     if (created == true && mounted) {
+      if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Réclamation envoyée avec succès'),

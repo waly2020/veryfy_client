@@ -331,14 +331,14 @@ class _NotificationsPageState extends State<NotificationsPage> {
           margin: const EdgeInsets.only(bottom: AppDimensions.spacingM),
           padding: const EdgeInsets.all(AppDimensions.spacingM),
           decoration: BoxDecoration(
-            color: isRead ? Colors.white : AppColors.veryfyBlue.withOpacity(0.05),
+            color: isRead ? Colors.white : AppColors.veryfyBlue.withValues(alpha: 0.05),
             borderRadius: BorderRadius.circular(AppDimensions.radiusM),
             border: Border.all(
-              color: isRead ? AppColors.border : AppColors.veryfyBlue.withOpacity(0.3),
+              color: isRead ? AppColors.border : AppColors.veryfyBlue.withValues(alpha: 0.3),
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.05),
+                color: Colors.black.withValues(alpha: 0.05),
                 blurRadius: 4,
                 offset: const Offset(0, 2),
               ),
@@ -352,7 +352,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: (notification['color'] as Color).withOpacity(0.1),
+                  color: (notification['color'] as Color).withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(AppDimensions.radiusM),
                 ),
                 child: Icon(

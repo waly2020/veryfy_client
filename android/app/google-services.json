@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "210501859502",
+    "project_id": "veryfy-2fa",
+    "storage_bucket": "veryfy-2fa.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:210501859502:android:eb0bb1fbc21f16a462953f",
+        "android_client_info": {
+          "package_name": "com.veryfy.client"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCMVkmv2LlLM7-miBEqsB2UpgCtdSriqug"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:country_picker/country_picker.dart';
 import '../../services/api_client.dart';
 import '../../services/auth_service.dart';
 import '../../styles/colors.dart';
 import '../../styles/text_styles.dart';
 import '../../styles/dimensions.dart';
 import 'login_page.dart';
+import 'verify_2fa_page.dart';
 
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
@@ -18,9 +20,12 @@ class _RegisterPageState extends State<RegisterPage> {
   final _nameController = TextEditingController();
   final _firstNameController = TextEditingController();
   final _emailController = TextEditingController();
+  final _phoneController = TextEditingController();
+  final _dateOfBirthController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
   String _selectedClientType = 'particulier';
+  Country _selectedCountry = Country.parse('GA'); // Gabon par défaut
   bool _isPasswordVisible = false;
   bool _isConfirmPasswordVisible = false;
   bool _isSubmitting = false;
@@ -31,6 +36,8 @@ class _RegisterPageState extends State<RegisterPage> {
     _nameController.dispose();
     _firstNameController.dispose();
     _emailController.dispose();
+    _phoneController.dispose();
+    _dateOfBirthController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
@@ -70,6 +77,16 @@ class _RegisterPageState extends State<RegisterPage> {
                 
                 // Champ Email
                 _buildEmailField(),
+                
+                const SizedBox(height: AppDimensions.spacingL),
+                
+                // Champ Téléphone
+                _buildPhoneField(),
+                
+                const SizedBox(height: AppDimensions.spacingL),
+                
+                // Champ Date de naissance
+                _buildDateOfBirthField(),
                 
                 const SizedBox(height: AppDimensions.spacingL),
                 
@@ -239,6 +256,199 @@ class _RegisterPageState extends State<RegisterPage> {
     );
   }
 
+  Widget _buildPhoneField() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Téléphone',
+          style: AppTextStyles.labelMedium.copyWith(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: AppDimensions.spacingS),
+        TextFormField(
+          controller: _phoneController,
+          keyboardType: TextInputType.phone,
+          style: AppTextStyles.bodyMedium,
+          decoration: _inputDecoration(
+            hint: 'XX XX XX XX',
+            prefixIcon: InkWell(
+              onTap: () {
+                FocusScope.of(context).unfocus();
+                showCountryPicker(
+                  context: context,
+                  showPhoneCode: true,
+                  favorite: ['GA', 'BJ', 'FR', 'SN', 'CI', 'TG'], // Pays favoris
+                  countryListTheme: CountryListThemeData(
+                    flagSize: 25,
+                    backgroundColor: AppColors.surface,
+                    textStyle: AppTextStyles.bodyMedium,
+                    bottomSheetHeight: MediaQuery.of(context).size.height * 0.7,
+                    borderRadius: BorderRadius.only(
+                      topLeft: Radius.circular(AppDimensions.radiusM),
+                      topRight: Radius.circular(AppDimensions.radiusM),
+                    ),
+                    inputDecoration: InputDecoration(
+                      labelText: 'Rechercher un pays',
+                      hintText: 'Tapez pour rechercher...',
+                      prefixIcon: const Icon(Icons.search),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+                        borderSide: const BorderSide(color: AppColors.border),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+                        borderSide: const BorderSide(color: AppColors.border),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+                        borderSide: const BorderSide(color: AppColors.veryfyBlue, width: 2),
+                      ),
+                    ),
+                    searchTextStyle: AppTextStyles.bodyMedium,
+                  ),
+                  onSelect: (Country country) {
+                    setState(() {
+                      _selectedCountry = country;
+                    });
+                  },
+                );
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spacingS),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _selectedCountry.flagEmoji,
+                      style: const TextStyle(fontSize: 20),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      _selectedCountry.phoneCode,
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(
+                      Icons.arrow_drop_down,
+                      color: AppColors.textSecondary,
+                      size: 18,
+                    ),
+                    Container(
+                      width: 1,
+                      height: 24,
+                      margin: const EdgeInsets.symmetric(horizontal: AppDimensions.spacingS),
+                      color: AppColors.border,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          validator: (value) {
+            if (value == null || value.isEmpty) {
+              return 'Le numéro est requis';
+            }
+            // Validation : au moins 6 chiffres (sans espaces)
+            final digitsOnly = value.replaceAll(RegExp(r'[\s\-\(\)]'), '');
+            if (digitsOnly.length < 6) {
+              return 'Numéro trop court';
+            }
+            if (!RegExp(r'^[\d\s\-\(\)]+$').hasMatch(value)) {
+              return 'Caractères invalides';
+            }
+            return null;
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDateOfBirthField() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Date de naissance',
+          style: AppTextStyles.labelMedium.copyWith(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: AppDimensions.spacingS),
+        TextFormField(
+          controller: _dateOfBirthController,
+          readOnly: true,
+          style: AppTextStyles.bodyMedium,
+          decoration: _inputDecoration(
+            hint: 'JJ/MM/AAAA',
+            suffixIcon: const Icon(Icons.calendar_today, color: AppColors.textSecondary),
+          ),
+          onTap: () {
+            // Retirer le focus du champ pour éviter les conflits
+            FocusScope.of(context).unfocus();
+            _selectDateOfBirth();
+          },
+          validator: (value) {
+            // Optionnel, pas de validation stricte
+            return null;
+          },
+        ),
+      ],
+    );
+  }
+
+  Future<void> _selectDateOfBirth() async {
+    try {
+      final DateTime? picked = await showDatePicker(
+        context: context,
+        initialDate: DateTime.now().subtract(const Duration(days: 365 * 18)),
+        firstDate: DateTime(1900),
+        lastDate: DateTime.now(),
+        builder: (BuildContext context, Widget? child) {
+          return Theme(
+            data: Theme.of(context).copyWith(
+              colorScheme: ColorScheme.light(
+                primary: AppColors.veryfyBlue,
+                onPrimary: Colors.white,
+                surface: Colors.white,
+                onSurface: AppColors.textPrimary,
+              ),
+              dialogBackgroundColor: Colors.white,
+            ),
+            child: child ?? const SizedBox.shrink(),
+          );
+        },
+      );
+      
+      if (picked != null && mounted) {
+        final formattedDate = '${picked.day.toString().padLeft(2, '0')}/${picked.month.toString().padLeft(2, '0')}/${picked.year}';
+        setState(() {
+          _dateOfBirthController.text = formattedDate;
+        });
+      }
+    } catch (e) {
+      debugPrint('Erreur lors de la sélection de la date: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Erreur lors de la sélection de la date'),
+            backgroundColor: AppColors.error,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+            ),
+          ),
+        );
+      }
+    }
+  }
+
   Widget _buildPasswordField() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -340,7 +550,7 @@ class _RegisterPageState extends State<RegisterPage> {
         ),
         const SizedBox(height: AppDimensions.spacingS),
         DropdownButtonFormField<String>(
-          value: _selectedClientType,
+          initialValue: _selectedClientType,
           style: AppTextStyles.bodyMedium,
           decoration: _inputDecoration(hint: 'Sélectionnez un type'),
           dropdownColor: AppColors.surface,
@@ -369,6 +579,7 @@ class _RegisterPageState extends State<RegisterPage> {
   InputDecoration _inputDecoration({
     required String hint,
     Widget? suffixIcon,
+    Widget? prefixIcon,
   }) {
     return InputDecoration(
       hintText: hint,
@@ -395,6 +606,7 @@ class _RegisterPageState extends State<RegisterPage> {
         borderRadius: BorderRadius.circular(AppDimensions.radiusM),
         borderSide: const BorderSide(color: AppColors.error, width: 2),
       ),
+      prefixIcon: prefixIcon,
       suffixIcon: suffixIcon,
       contentPadding: const EdgeInsets.symmetric(
         horizontal: AppDimensions.spacingM,
@@ -473,27 +685,43 @@ class _RegisterPageState extends State<RegisterPage> {
     });
 
     try {
-      await _authService.registerClient(
+      // Formater la date de naissance pour l'API (format YYYY-MM-DD)
+      String? dateNaissance;
+      if (_dateOfBirthController.text.isNotEmpty) {
+        final parts = _dateOfBirthController.text.split('/');
+        if (parts.length == 3) {
+          dateNaissance = '${parts[2]}-${parts[1]}-${parts[0]}';
+        }
+      }
+
+      // Combiner le code pays et le numéro de téléphone
+      final phoneNumber = '${_selectedCountry.phoneCode}${_phoneController.text.trim().replaceAll(RegExp(r'[\s\-\(\)]'), '')}';
+
+      final client = await _authService.registerClient(
         nom: _nameController.text.trim(),
         prenom: _firstNameController.text.trim(),
         email: _emailController.text.trim(),
         password: _passwordController.text,
         passwordConfirmation: _confirmPasswordController.text,
         type: _selectedClientType,
+        telephone: phoneNumber,
+        dateNaissance: dateNaissance,
+        // agentId et entrepriseId ne sont pas envoyés car c'est le client qui crée son propre compte
       );
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Compte créé avec succès !'),
-          backgroundColor: AppColors.success,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+      
+      // Rediriger vers la page de vérification 2FA
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (context) => Verify2FAPage(
+            email: _emailController.text.trim(),
+            phoneNumber: phoneNumber,
+            clientData: client,
           ),
         ),
       );
-      Navigator.pushReplacementNamed(context, '/main');
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

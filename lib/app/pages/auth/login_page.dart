@@ -5,6 +5,9 @@ import '../../styles/dimensions.dart';
 import '../../services/auth_service.dart';
 import '../../services/api_client.dart';
 import 'register_page.dart';
+import 'verify_2fa_page.dart';
+import 'verify_email_2fa_page.dart';
+import 'forgot_password_page.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -271,9 +274,7 @@ class _LoginPageState extends State<LoginPage> {
     return Align(
       alignment: Alignment.centerRight,
       child: TextButton(
-        onPressed: () {
-          // TODO: Implémenter la récupération de mot de passe
-        },
+        onPressed: _navigateToForgotPassword,
         child: Text(
           'Mot de passe oublié ?',
           style: AppTextStyles.link.copyWith(
@@ -322,9 +323,9 @@ class _LoginPageState extends State<LoginPage> {
     return Container(
       padding: const EdgeInsets.all(AppDimensions.spacingM),
       decoration: BoxDecoration(
-        color: AppColors.error.withOpacity(0.1),
+        color: AppColors.error.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-        border: Border.all(color: AppColors.error.withOpacity(0.3)),
+        border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
       ),
       child: Row(
         children: [
@@ -389,7 +390,42 @@ class _LoginPageState extends State<LoginPage> {
       setState(() {
         _isLoading = false;
       });
-      Navigator.pushNamedAndRemoveUntil(context, '/main', (route) => false);
+
+      // Vérifier si le compte est actif
+      final isActive = client['actif'] == true;
+      
+      if (isActive) {
+        // Compte actif, rediriger vers la page principale
+        Navigator.pushNamedAndRemoveUntil(context, '/main', (route) => false);
+      } else {
+        // Compte inactif, rediriger vers la vérification 2FA
+        final phoneNumber = client['telephone']?.toString();
+        
+        if (phoneNumber != null && phoneNumber.isNotEmpty) {
+          // Vérification par SMS
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (context) => Verify2FAPage(
+                email: email,
+                phoneNumber: phoneNumber,
+                clientData: client,
+              ),
+            ),
+          );
+        } else {
+          // Vérification par email
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (context) => VerifyEmail2FAPage(
+                email: email,
+                clientData: client,
+              ),
+            ),
+          );
+        }
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       debugPrint('[LoginPage] ApiException: ${e.message} | body: ${e.body}');
@@ -411,6 +447,13 @@ class _LoginPageState extends State<LoginPage> {
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(builder: (context) => const RegisterPage()),
+    );
+  }
+
+  void _navigateToForgotPassword() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const ForgotPasswordPage()),
     );
   }
 }

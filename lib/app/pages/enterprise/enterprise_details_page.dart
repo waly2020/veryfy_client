@@ -429,7 +429,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
       leading: Container(
         margin: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.9),
+          color: Colors.white.withValues(alpha: 0.9),
           shape: BoxShape.circle,
         ),
         child: IconButton(
@@ -450,7 +450,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
                   // Construire l'URL complète du logo
                   imageUrl = _logoUrl!.startsWith('http') 
                       ? _logoUrl 
-                      : '${AppConfig.baseUrlImage}${_logoUrl}';
+                      : '${AppConfig.baseUrlImage}$_logoUrl';
                 } else {
                   // Fallback sur l'image de l'enterpriseData ou placeholder
                   imageUrl = widget.enterpriseData['image'] as String? ?? 
@@ -482,8 +482,8 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    Colors.black.withOpacity(0.3),
-                    Colors.black.withOpacity(0.1),
+                    Colors.black.withValues(alpha: 0.3),
+                    Colors.black.withValues(alpha: 0.1),
                     Colors.transparent,
                   ],
                 ),
@@ -540,7 +540,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
                         const Icon(Icons.star, color: Colors.amber, size: 16),
                         const SizedBox(width: 4),
                         Text(
-                          '${_rating.toStringAsFixed(1)} (${_reviewCount} avis)',
+                          '${_rating.toStringAsFixed(1)} ($_reviewCount avis)',
                           style: AppTextStyles.bodySmall.copyWith(
                             color: Colors.white,
                           ),
@@ -651,7 +651,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
                 const Icon(Icons.star, color: Colors.amber, size: 16),
                 const SizedBox(width: 4),
                 Text(
-                  '${_rating.toStringAsFixed(1)} (${_reviewCount} avis)',
+                  '${_rating.toStringAsFixed(1)} ($_reviewCount avis)',
                   style: AppTextStyles.bodyMedium.copyWith(
                     fontWeight: FontWeight.w500,
                   ),
@@ -805,7 +805,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
               borderRadius: BorderRadius.circular(AppDimensions.radiusM),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.1),
+                  color: Colors.black.withValues(alpha: 0.1),
                   blurRadius: 4,
                   offset: const Offset(0, 2),
                 ),
@@ -943,7 +943,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
         borderRadius: BorderRadius.circular(AppDimensions.radiusM),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.1),
+            color: Colors.black.withValues(alpha: 0.1),
             blurRadius: 4,
             offset: const Offset(0, 2),
           ),
@@ -1110,11 +1110,33 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
       case 'prise_rdv':
         final rdvPayant = champs['rdv_payant'] as bool? ?? false;
         if (rdvPayant) {
-          final prixRdv = _parseToNum(champs['prix_rdv']);
-          if (prixRdv != null) {
-            montantTotal = prixRdv;
-            prixText = '${prixRdv.toStringAsFixed(0)} FCFA';
-            prixLabel = 'Prix du rendez-vous';
+          final prixRdv = _parseToNum(champs['prix_rdv']) ?? 0;
+          // Vérifier les frais de déplacement si location type = domicile
+          num fraisDeplacement = 0;
+          final location = _parseMapOrJson(champs['location']);
+          final locationType = location?['type']?.toString() ?? 'bureau';
+          final deplacement = _parseMapOrJson(location?['deplacement']);
+          
+          // Les frais de déplacement s'appliquent seulement si :
+          // 1. Location type = domicile
+          // 2. deplacement.inclus = true
+          // 3. frais_deplacement existe et > 0
+          if (locationType == 'domicile' && 
+              deplacement != null && 
+              deplacement['inclus'] == true) {
+            final frais = _parseToNum(deplacement['frais_deplacement']);
+            if (frais != null && frais > 0) {
+              fraisDeplacement = frais;
+            }
+          }
+          
+          montantTotal = prixRdv + fraisDeplacement;
+          prixText = '${prixRdv.toStringAsFixed(0)} FCFA';
+          prixLabel = 'Prix du rendez-vous';
+          
+          // Stocker les frais de déplacement pour l'affichage
+          if (fraisDeplacement > 0) {
+            fraisLivraison = fraisDeplacement;
           }
         } else {
           prixText = 'Gratuit';
@@ -1242,6 +1264,28 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
                     children: [
                       Text(
                         'Frais de livraison',
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        '${fraisLivraison.toStringAsFixed(0)} FCFA',
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.veryfyBlue,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                // Afficher les frais de déplacement pour prise_rdv si applicable
+                if (typeService == 'prise_rdv' && fraisLivraison != null && fraisLivraison > 0) ...[
+                  const SizedBox(height: AppDimensions.spacingS),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Frais de déplacement',
                         style: AppTextStyles.bodyMedium.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
@@ -1415,7 +1459,10 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
         ];
       case 'prise_rdv':
         final duree = _parseToNum(champs['duree_rdv_minutes']);
-        final location = champs['location'] as Map<String, dynamic>?;
+        final location = _parseMapOrJson(champs['location']);
+        final locationType = location?['type']?.toString() ?? 'bureau';
+        final deplacement = _parseMapOrJson(location?['deplacement']);
+        
         return [
           if (duree != null) ...[
             Row(
@@ -1440,9 +1487,9 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(
-                    location['type'] == 'domicile' 
+                    locationType == 'domicile' 
                         ? 'À domicile'
-                        : location['type'] == 'bureau'
+                        : locationType == 'bureau'
                             ? 'Au bureau'
                             : 'Domicile ou bureau',
                     style: AppTextStyles.bodySmall.copyWith(
@@ -1452,6 +1499,26 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
                 ),
               ],
             ),
+            // Afficher les frais de déplacement si applicable
+            if (locationType == 'domicile' && deplacement != null && deplacement['inclus'] == true) ...[
+              const SizedBox(height: AppDimensions.spacingS),
+              Row(
+                children: [
+                  Icon(Icons.local_shipping, size: 16, color: AppColors.textSecondary),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      deplacement['frais_deplacement'] != null
+                          ? 'Frais de déplacement: ${_parseToNum(deplacement['frais_deplacement'])?.toStringAsFixed(0) ?? '0'} FCFA'
+                          : 'Déplacement inclus',
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ],
         ];
       case 'prestation_service':
@@ -1560,9 +1627,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
     final locationType = location?['type']?.toString() ?? 'bureau';
     
     // Initialiser le type de location si non défini
-    if (_selectedLocationType == null) {
-      _selectedLocationType = locationType;
-    }
+    _selectedLocationType ??= locationType;
     
     // Récupérer les jours d'ouverture (tous les jours, même fermés)
     List<Map<String, dynamic>> joursOuverture = [];
@@ -1708,13 +1773,13 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
               padding: const EdgeInsets.all(AppDimensions.spacingM),
               decoration: BoxDecoration(
                 color: isSelected 
-                    ? AppColors.veryfyBlue.withOpacity(0.15)
+                    ? AppColors.veryfyBlue.withValues(alpha: 0.15)
                     : Colors.white,
                 borderRadius: BorderRadius.circular(AppDimensions.radiusM),
                 border: Border.all(
                   color: isSelected 
                       ? AppColors.veryfyBlue 
-                      : (ouvert ? AppColors.border : AppColors.textSecondary.withOpacity(0.3)),
+                      : (ouvert ? AppColors.border : AppColors.textSecondary.withValues(alpha: 0.3)),
                   width: isSelected ? 2.5 : 1,
                 ),
               ),
@@ -1769,8 +1834,8 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
                               ),
                               decoration: BoxDecoration(
                                 color: ouvert 
-                                    ? AppColors.success.withOpacity(0.1)
-                                    : AppColors.error.withOpacity(0.1),
+                                    ? AppColors.success.withValues(alpha: 0.1)
+                                    : AppColors.error.withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(AppDimensions.radiusS),
                               ),
                               child: Text(
@@ -1817,7 +1882,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
             ),
             ),
           );
-        }).toList(),
+        }),
       ],
     );
   }
@@ -1863,7 +1928,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
                 vertical: 6,
               ),
               decoration: BoxDecoration(
-                color: AppColors.veryfyBlue.withOpacity(0.1),
+                color: AppColors.veryfyBlue.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(AppDimensions.radiusS),
               ),
               child: Row(
@@ -2004,7 +2069,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
       context: context,
       builder: (context) => AlertDialog(
         title: Text(
-          'Contacter ${_enterpriseName}',
+          'Contacter $_enterpriseName',
           style: AppTextStyles.titleMedium.copyWith(
             fontWeight: FontWeight.bold,
           ),
@@ -2132,6 +2197,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
     final serviceId = service['id'] as int?;
     
     if (serviceId == null) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Informations de service invalides'),
@@ -2142,6 +2208,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
     }
     
     if (clientId == null) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Vous devez être connecté pour effectuer un paiement'),
@@ -2171,6 +2238,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
     }
 
     // Fermer la modal
+    if (!mounted) return;
     Navigator.pop(context);
 
     // Afficher un indicateur de chargement
@@ -2302,7 +2370,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
         borderRadius: BorderRadius.circular(AppDimensions.radiusM),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.1),
+            color: Colors.black.withValues(alpha: 0.1),
             blurRadius: 4,
             offset: const Offset(0, 2),
           ),
@@ -2339,7 +2407,7 @@ class _EnterpriseDetailsPageState extends State<EnterpriseDetailsPage>
       children: [
         CircleAvatar(
           radius: 30,
-          backgroundColor: AppColors.veryfyBlue.withOpacity(0.1),
+          backgroundColor: AppColors.veryfyBlue.withValues(alpha: 0.1),
           child: Text(
             initials.toUpperCase(),
             style: AppTextStyles.titleMedium.copyWith(
@@ -2881,7 +2949,7 @@ class _ServiceImageCarouselState extends State<_ServiceImageCarousel> {
                     decoration: BoxDecoration(
                       color: index == _currentPage
                           ? Colors.white
-                          : Colors.white.withOpacity(0.4),
+                          : Colors.white.withValues(alpha: 0.4),
                       borderRadius: BorderRadius.circular(3),
                     ),
                   ),

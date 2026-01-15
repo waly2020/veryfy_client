@@ -1,12 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'app/styles/theme.dart';
 import 'app/pages/auth/login_page.dart';
 import 'app/layouts/main_layout.dart';
 import 'app/services/session_manager.dart';
 import 'app/pages/payments/payments_page.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  
+  // Initialiser Firebase
+  try {
+    await Firebase.initializeApp();
+  } catch (e) {
+    debugPrint('Erreur lors de l\'initialisation de Firebase: $e');
+    // Continuer même si Firebase n'est pas initialisé (pour le développement)
+  }
+  
   runApp(const VeryfyApp());
 }
 

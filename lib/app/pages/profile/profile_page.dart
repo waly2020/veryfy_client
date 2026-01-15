@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 
 import '../../components/common/app_drawer.dart';
 import '../../services/auth_service.dart';
@@ -187,7 +186,7 @@ class _ProfilePageState extends State<ProfilePage> {
         borderRadius: BorderRadius.circular(AppDimensions.radiusM),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 4,
             offset: const Offset(0, 2),
           ),
@@ -245,7 +244,9 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
       );
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
       debugPrint('[ProfilePage] Erreur inattendue pendant la déconnexion: $e');
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -253,12 +254,12 @@ class _ProfilePageState extends State<ProfilePage> {
           backgroundColor: AppColors.error,
         ),
       );
-    } finally {
-      if (!mounted) return;
-      setState(() {
-        _isLoggingOut = false;
-      });
     }
+    
+    if (!mounted) return;
+    setState(() {
+      _isLoggingOut = false;
+    });
   }
 
   void _showEditProfileDialog(BuildContext context) {
@@ -274,6 +275,9 @@ class _ProfilePageState extends State<ProfilePage> {
       );
       return;
     }
+
+    // Capturer le context du State parent avant le StatefulBuilder
+    final stateContext = this.context;
 
     final nomController = TextEditingController(text: _user!['nom']?.toString() ?? '');
     final prenomController = TextEditingController(text: _user!['prenom']?.toString() ?? '');
@@ -504,39 +508,36 @@ class _ProfilePageState extends State<ProfilePage> {
 
                                       if (!mounted) return;
                                       Navigator.pop(sheetContext);
-                                      _loadUser();
-                                      if (mounted) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          const SnackBar(
-                                            content: Text('Profil mis à jour avec succès'),
-                                            backgroundColor: AppColors.success,
-                                          ),
-                                        );
-                                      }
+                                      await _loadUser();
+                                      if (!mounted) return;
+                                      ScaffoldMessenger.of(stateContext).showSnackBar(
+                                        const SnackBar(
+                                          content: Text('Profil mis à jour avec succès'),
+                                          backgroundColor: AppColors.success,
+                                        ),
+                                      );
                                     } on ApiException catch (e) {
                                       setModalState(() {
                                         isSubmitting = false;
                                       });
-                                      if (mounted) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          SnackBar(
-                                            content: Text(e.message),
-                                            backgroundColor: AppColors.error,
-                                          ),
-                                        );
-                                      }
+                                      if (!mounted) return;
+                                      ScaffoldMessenger.of(stateContext).showSnackBar(
+                                        SnackBar(
+                                          content: Text(e.message),
+                                          backgroundColor: AppColors.error,
+                                        ),
+                                      );
                                     } catch (e) {
                                       setModalState(() {
                                         isSubmitting = false;
                                       });
-                                      if (mounted) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          const SnackBar(
-                                            content: Text('Une erreur est survenue lors de la mise à jour'),
-                                            backgroundColor: AppColors.error,
-                                          ),
-                                        );
-                                      }
+                                      if (!mounted) return;
+                                      ScaffoldMessenger.of(stateContext).showSnackBar(
+                                        const SnackBar(
+                                          content: Text('Une erreur est survenue lors de la mise à jour'),
+                                          backgroundColor: AppColors.error,
+                                        ),
+                                      );
                                     }
                                   },
                             style: ElevatedButton.styleFrom(
