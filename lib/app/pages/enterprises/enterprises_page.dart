@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../components/common/app_drawer.dart';
 import '../../services/enterprise_service.dart';
+import '../../config/app_config.dart';
 import '../../styles/colors.dart';
 import '../../styles/text_styles.dart';
 import '../../styles/dimensions.dart';
@@ -65,6 +66,7 @@ class _EnterprisesPageState extends State<EnterprisesPage> {
 
     try {
       final result = await _enterpriseService.fetchEnterprises(page: 1, perPage: _perPage);
+      // La nouvelle structure est : {success: true, data: [...], pagination: {...}}
       final rawList = (result['data'] as List?) ?? [];
       final enterprises = rawList
           .whereType<Map>()
@@ -104,6 +106,7 @@ class _EnterprisesPageState extends State<EnterprisesPage> {
       final newPerPage = _perPage + 5;
 
       final result = await _enterpriseService.fetchEnterprises(page: 1, perPage: newPerPage);
+      // La nouvelle structure est : {success: true, data: [...], pagination: {...}}
       final rawList = (result['data'] as List?) ?? [];
       final enterprises = rawList
           .whereType<Map>()
@@ -257,12 +260,26 @@ class _EnterprisesPageState extends State<EnterprisesPage> {
     );
   }
 
+  String? _buildLogoUrl(String? logo) {
+    if (logo == null || logo.isEmpty) return null;
+    
+    // Si c'est déjà une URL complète, la retourner telle quelle
+    if (logo.startsWith('http://') || logo.startsWith('https://')) {
+      return logo;
+    }
+    
+    // Construire l'URL complète avec baseUrlImage
+    // baseUrlImage contient déjà "https://veryfy.fr/storage/"
+    return '${AppConfig.baseUrlImage}$logo';
+  }
+
   Widget _buildEnterpriseCard(Map<String, dynamic> enterprise) {
     final nom = enterprise['nom']?.toString() ?? 'Entreprise';
     final secteur = enterprise['secteur_activite']?.toString() ?? 'Secteur non renseigné';
     final ville = enterprise['ville']?.toString() ?? 'Ville non renseignée';
     final verifie = enterprise['verifie'] == true;
-    final imageUrl = enterprise['image']?.toString();
+    final logo = enterprise['logo'] as String?;
+    final logoUrl = _buildLogoUrl(logo);
     final rating = enterprise['rating'] is num ? (enterprise['rating'] as num).toDouble() : null;
     final reviewCount =
         enterprise['reviewCount'] is num ? (enterprise['reviewCount'] as num).toInt() : null;
@@ -304,9 +321,9 @@ class _EnterprisesPageState extends State<EnterprisesPage> {
               ),
               child: Stack(
                 children: [
-                  imageUrl != null && imageUrl.isNotEmpty
+                  logoUrl != null && logoUrl.isNotEmpty
                       ? Image.network(
-                          imageUrl,
+                          logoUrl,
                           width: double.infinity,
                           height: 180,
                           fit: BoxFit.cover,
@@ -333,39 +350,69 @@ class _EnterprisesPageState extends State<EnterprisesPage> {
                             color: AppColors.textSecondary,
                           ),
                         ),
-                  if (verifie)
-                    Positioned(
-                      top: AppDimensions.spacingS,
-                      right: AppDimensions.spacingS,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.veryfyBlue,
-                          borderRadius: BorderRadius.circular(AppDimensions.radiusS),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.check_circle,
-                              color: Colors.white,
-                              size: 12,
-                            ),
-                            const SizedBox(width: 2),
-                            Text(
-                              'verify',
-                              style: AppTextStyles.bodySmall.copyWith(
+                  Positioned(
+                    top: AppDimensions.spacingS,
+                    right: AppDimensions.spacingS,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Badge de vérification
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: verifie ? AppColors.success : AppColors.error,
+                            borderRadius: BorderRadius.circular(AppDimensions.radiusS),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                verifie ? Icons.check_circle : Icons.cancel,
                                 color: Colors.white,
-                                fontSize: 10,
+                                size: 12,
+                              ),
+                              const SizedBox(width: 2),
+                              Text(
+                                verifie ? 'Vérifié' : 'Non vérifié',
+                                style: AppTextStyles.bodySmall.copyWith(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        // Badge de fiabilité si disponible (seulement si vérifié)
+                        if (verifie &&
+                            enterprise['badge_fiabilite'] != null &&
+                            (enterprise['badge_fiabilite'] as String).isNotEmpty) ...[
+                          const SizedBox(width: 4),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.9),
+                              borderRadius: BorderRadius.circular(AppDimensions.radiusS),
+                            ),
+                            child: Text(
+                              enterprise['badge_fiabilite'].toString(),
+                              style: AppTextStyles.bodySmall.copyWith(
+                                color: AppColors.textPrimary,
+                                fontSize: 9,
+                                fontWeight: FontWeight.w500,
                               ),
                             ),
-                          ],
-                        ),
-                      ),
+                          ),
+                        ],
+                      ],
                     ),
+                  ),
                 ],
               ),
             ),

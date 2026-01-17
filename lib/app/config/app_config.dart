@@ -6,8 +6,8 @@ class AppConfig {
   AppConfig._();
 
   /// URL de base de l'API Veryfy.
-  static const String baseUrl = 'https://veryfy.fr/api';
-  static const String baseUrlImage = 'https://veryfy.fr/storage/';
+  static const String baseUrl = 'https://www.veryfy.fr/api';
+  static const String baseUrlImage = 'https://www.veryfy.fr/storage/';
 
   /// En-têtes HTTP applicables à la majorité des requêtes JSON.
   static const Map<String, String> defaultJsonHeaders = {
@@ -19,5 +19,3 @@ class AppConfig {
   static const String storageAuthTokenKey = 'veryfy_auth_token';
   static const String storageUserKey = 'veryfy_user';
 }
-
-

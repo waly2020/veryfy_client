@@ -419,7 +419,9 @@ class _RegisterPageState extends State<RegisterPage> {
                 surface: Colors.white,
                 onSurface: AppColors.textPrimary,
               ),
-              dialogBackgroundColor: Colors.white,
+              dialogTheme: DialogThemeData(
+                backgroundColor: Colors.white,
+              ),
             ),
             child: child ?? const SizedBox.shrink(),
           );

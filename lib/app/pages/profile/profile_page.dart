@@ -276,9 +276,6 @@ class _ProfilePageState extends State<ProfilePage> {
       return;
     }
 
-    // Capturer le context du State parent avant le StatefulBuilder
-    final stateContext = this.context;
-
     final nomController = TextEditingController(text: _user!['nom']?.toString() ?? '');
     final prenomController = TextEditingController(text: _user!['prenom']?.toString() ?? '');
     final emailController = TextEditingController(text: _user!['email']?.toString() ?? '');
@@ -510,7 +507,9 @@ class _ProfilePageState extends State<ProfilePage> {
                                       Navigator.pop(sheetContext);
                                       await _loadUser();
                                       if (!mounted) return;
-                                      ScaffoldMessenger.of(stateContext).showSnackBar(
+                                      final contextForSnackBar = this.context;
+                                      if (!mounted) return;
+                                      ScaffoldMessenger.of(contextForSnackBar).showSnackBar(
                                         const SnackBar(
                                           content: Text('Profil mis à jour avec succès'),
                                           backgroundColor: AppColors.success,
@@ -521,7 +520,9 @@ class _ProfilePageState extends State<ProfilePage> {
                                         isSubmitting = false;
                                       });
                                       if (!mounted) return;
-                                      ScaffoldMessenger.of(stateContext).showSnackBar(
+                                      final contextForSnackBar = this.context;
+                                      if (!mounted) return;
+                                      ScaffoldMessenger.of(contextForSnackBar).showSnackBar(
                                         SnackBar(
                                           content: Text(e.message),
                                           backgroundColor: AppColors.error,
@@ -532,7 +533,9 @@ class _ProfilePageState extends State<ProfilePage> {
                                         isSubmitting = false;
                                       });
                                       if (!mounted) return;
-                                      ScaffoldMessenger.of(stateContext).showSnackBar(
+                                      final contextForSnackBar = this.context;
+                                      if (!mounted) return;
+                                      ScaffoldMessenger.of(contextForSnackBar).showSnackBar(
                                         const SnackBar(
                                           content: Text('Une erreur est survenue lors de la mise à jour'),
                                           backgroundColor: AppColors.error,

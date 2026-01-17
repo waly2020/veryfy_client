@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/task_service.dart';
 import '../../services/api_client.dart';
+import '../../services/session_manager.dart';
 import '../../styles/colors.dart';
 import '../../styles/text_styles.dart';
 import '../../styles/dimensions.dart';
@@ -34,6 +35,9 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> with SingleTickerProv
   bool _isLoading = true;
   bool _isRefreshing = false;
   String? _errorMessage;
+  
+  final TextEditingController _commentController = TextEditingController();
+  bool _isSubmittingComment = false;
 
   @override
   void initState() {
@@ -90,6 +94,7 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> with SingleTickerProv
   @override
   void dispose() {
     _tabController.dispose();
+    _commentController.dispose();
     super.dispose();
   }
 
@@ -255,6 +260,11 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> with SingleTickerProv
                       : const Icon(Icons.refresh, color: Colors.white),
                   onPressed: _isRefreshing ? null : () => _loadTask(isRefresh: true),
                 ),
+                IconButton(
+                  icon: const Icon(Icons.person_add, color: Colors.white),
+                  onPressed: () => _showRequestAgentDialog(context),
+                  tooltip: 'Demander un agent',
+                ),
               ],
             ),
           SliverToBoxAdapter(
@@ -294,13 +304,6 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> with SingleTickerProv
         ],
         ),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          _showRequestAgentDialog(context);
-        },
-        backgroundColor: AppColors.veryfyBlue,
-        child: const Icon(Icons.person_add, color: Colors.white),
-      ),
     );
   }
 
@@ -317,51 +320,222 @@ class _TaskDetailsPageState extends State<TaskDetailsPage> with SingleTickerProv
   }
 
   Widget _buildTrackingTab(Map<String, dynamic> task) {
-    final employers = ((task['employers'] ?? task['employés']) as List?) ?? const [];
-    final agents = (task['agents'] as List?) ?? const [];
-    
-    return ListView(
-      padding: const EdgeInsets.all(AppDimensions.screenPadding),
+    return Column(
       children: [
-        _buildSectionTitle('Progression'),
-        const SizedBox(height: AppDimensions.spacingM),
-        ..._checklists.map(_buildChecklistItem),
-        const SizedBox(height: AppDimensions.spacingL),
-        _buildSectionTitle('Commentaires récents'),
-        const SizedBox(height: AppDimensions.spacingM),
-        if (_commentaires.isEmpty)
-          Text(
-            'Aucun commentaire pour le moment.',
-            style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
-          )
-        else
-          ..._commentaires.map(_buildCommentItem),
-        const SizedBox(height: AppDimensions.spacingL),
-        _buildSectionTitle('Participants'),
-        const SizedBox(height: AppDimensions.spacingM),
-        if (employers.isEmpty && agents.isEmpty)
-          Text(
-            'Aucun participant assigné.',
-            style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
-          )
-        else ...[
-          if (employers.isNotEmpty)
-            _buildParticipantsList(
-              participants: employers,
-              emptyLabel: '',
-              icon: Icons.engineering,
-            ),
-          if (agents.isNotEmpty) ...[
-            const SizedBox(height: AppDimensions.spacingM),
-            _buildParticipantsList(
-              participants: agents,
-              emptyLabel: '',
-              icon: Icons.verified_user,
-            ),
-          ]
-        ],
+        // Zone de contenu scrollable (progression, commentaires)
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.all(AppDimensions.screenPadding),
+            children: [
+              _buildSectionTitle('Progression'),
+              const SizedBox(height: AppDimensions.spacingM),
+              ..._checklists.map(_buildChecklistItem),
+              const SizedBox(height: AppDimensions.spacingL),
+              _buildSectionTitle('Discussion'),
+              const SizedBox(height: AppDimensions.spacingM),
+              // Liste des commentaires (conversation)
+              if (_commentaires.isEmpty)
+                Container(
+                  padding: const EdgeInsets.all(AppDimensions.spacingL),
+                  child: Center(
+                    child: Text(
+                      'Aucun commentaire pour le moment.\nSoyez le premier à commenter !',
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                )
+              else
+                ..._commentaires.map(_buildCommentItem),
+              // Espace en bas pour éviter que le champ de saisie cache le dernier commentaire
+              const SizedBox(height: 100),
+            ],
+          ),
+        ),
+        // Champ de saisie fixé en bas (comme WhatsApp/Facebook)
+        _buildAddCommentForm(),
       ],
     );
+  }
+
+  Widget _buildAddCommentForm() {
+    return Container(
+      padding: EdgeInsets.only(
+        left: AppDimensions.screenPadding,
+        right: AppDimensions.screenPadding,
+        top: AppDimensions.spacingS,
+        bottom: MediaQuery.of(context).padding.bottom + AppDimensions.spacingS,
+      ),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border(
+          top: BorderSide(color: AppColors.border, width: 1),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            // Champ de texte
+            Expanded(
+              child: SizedBox(
+                height: 50,
+                child: TextField(
+                  controller: _commentController,
+                  maxLines: null,
+                  minLines: 1,
+                  maxLength: 1000,
+                  textInputAction: TextInputAction.send,
+                  onSubmitted: (_) => _submitComment(),
+                  decoration: InputDecoration(
+                    hintText: 'Écrivez un commentaire...',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(24),
+                      borderSide: BorderSide(color: AppColors.border),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(24),
+                      borderSide: BorderSide(color: AppColors.border),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(24),
+                      borderSide: BorderSide(color: AppColors.veryfyBlue, width: 2),
+                    ),
+                    filled: true,
+                    fillColor: AppColors.background,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: AppDimensions.spacingM,
+                      vertical: AppDimensions.spacingS,
+                    ),
+                    counterText: '',
+                  ),
+                  style: AppTextStyles.bodyMedium,
+                ),
+              ),
+            ),
+            const SizedBox(width: AppDimensions.spacingS),
+            // Bouton d'envoi
+            Container(
+              decoration: BoxDecoration(
+                color: AppColors.veryfyBlue,
+                shape: BoxShape.circle,
+              ),
+              child: IconButton(
+                onPressed: _isSubmittingComment ? null : _submitComment,
+                icon: _isSubmittingComment
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                        ),
+                      )
+                    : const Icon(
+                        Icons.send,
+                        color: Colors.white,
+                      ),
+                padding: const EdgeInsets.all(AppDimensions.spacingM),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _submitComment() async {
+    final contenu = _commentController.text.trim();
+    if (contenu.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Veuillez saisir un commentaire'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+
+    if (contenu.length > 1000) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Le commentaire ne peut pas dépasser 1000 caractères'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      _isSubmittingComment = true;
+    });
+
+    try {
+      // Récupérer les informations du client connecté
+      final user = await SessionManager.getUser();
+      final clientId = user?['id'] as int?;
+
+      if (clientId == null) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Vous devez être connecté pour ajouter un commentaire'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+        setState(() {
+          _isSubmittingComment = false;
+        });
+        return;
+      }
+
+      // Ajouter le commentaire
+      await _taskService.addCommentToTask(
+        taskId: widget.taskId,
+        contenu: contenu,
+        commentableType: 'App\\Models\\Client',
+        commentableId: clientId,
+      );
+
+      // Vider le champ de saisie
+      _commentController.clear();
+
+      // Rafraîchir la tâche pour récupérer les nouveaux commentaires
+      await _loadTask(isRefresh: true);
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Commentaire ajouté avec succès'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.message),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Impossible d\'ajouter le commentaire'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmittingComment = false;
+        });
+      }
+    }
   }
 
   Widget _buildChecklistItem(Map<String, dynamic> checklist) {

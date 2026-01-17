@@ -67,6 +67,7 @@ class PaymentService {
     String? raisonSociale,
     Map<String, dynamic>? clientAddress,
     Map<String, dynamic>? rdvData,
+    Map<String, dynamic>? interventionData,
   }) async {
     // Construire le recu_paiement pour obtenir le montant correctement calculé
     final recuPaiement = _buildRecuPaiementForService(
@@ -76,10 +77,17 @@ class PaymentService {
       champsPersonnalises: champsPersonnalises,
       clientAddress: clientAddress,
       rdvData: rdvData,
+      interventionData: interventionData,
     );
     
-    // Utiliser le total_ttc du recu_paiement comme montant final pour s'assurer de la cohérence
+    // Utiliser TOUJOURS le total_ttc du recu_paiement comme montant final
+    // Le recu_paiement calcule correctement le total (prix + frais de livraison/déplacement)
     final montantFinal = recuPaiement['total_ttc'] as num? ?? montant;
+    
+    debugPrint('[PaymentService] ===== Montant pour le paiement =====');
+    debugPrint('[PaymentService] - montant reçu en paramètre: $montant');
+    debugPrint('[PaymentService] - total_ttc du recu_paiement: ${recuPaiement['total_ttc']}');
+    debugPrint('[PaymentService] - montant final utilisé: $montantFinal');
     
     final body = <String, dynamic>{
       'montant': montantFinal,
@@ -144,6 +152,7 @@ class PaymentService {
     required Map<String, dynamic> champsPersonnalises,
     Map<String, dynamic>? clientAddress,
     Map<String, dynamic>? rdvData,
+    Map<String, dynamic>? interventionData,
   }) {
     // Formater la date au format ISO 8601
     String formatDate() {
@@ -164,7 +173,8 @@ class PaymentService {
         
         // Si aucune adresse dans champsPersonnalises, utiliser l'adresse du client
         if (adresseLivraison == null && clientAddress != null) {
-          final rue = clientAddress['adresse']?.toString() ?? '';
+          // clientAddress peut avoir soit 'adresse'/'ville', soit 'rue'/'ville'
+          final rue = clientAddress['rue']?.toString() ?? clientAddress['adresse']?.toString() ?? '';
           final ville = clientAddress['ville']?.toString() ?? '';
           if (rue.isNotEmpty && ville.isNotEmpty) {
             adresseLivraison = {
@@ -181,19 +191,41 @@ class PaymentService {
             (adresseLivraison['rue']?.toString() ?? '').isNotEmpty &&
             (adresseLivraison['ville']?.toString() ?? '').isNotEmpty;
         
-        // La livraison est souhaitée seulement si disponible ET qu'on a une adresse valide
+        // IMPORTANT: Si livraison.souhaitee = true, l'adresse_livraison (rue et ville) est OBLIGATOIRE selon l'API
+        // Donc on ne peut mettre souhaitee = true QUE si on a une adresse valide
+        // Sinon, souhaitee = false et on n'inclut pas les frais dans le total
         final livraisonSouhaitee = livraisonDisponible && hasValidAddress;
         
+        num fraisLivraison = 0;
         final livraisonData = <String, dynamic>{
           'souhaitee': livraisonSouhaitee,
         };
         
         if (livraisonSouhaitee) {
-          livraisonData['frais_livraison'] = _parseToNum(livraison['frais_livraison']) ?? 0;
+          // Si livraison souhaitée ET adresse valide, inclure tous les détails
+          fraisLivraison = _parseToNum(livraison['frais_livraison']) ?? 0;
+          livraisonData['frais_livraison'] = fraisLivraison;
           livraisonData['delai_livraison'] = _parseToNum(livraison['delai_livraison']) ?? 0;
           livraisonData['unite_delai'] = (livraison['unite']?.toString() ?? 'JOUR');
-          // adresseLivraison n'est pas null ici car livraisonSouhaitee implique hasValidAddress
+          // Adresse obligatoire si souhaitee = true
           livraisonData['adresse_livraison'] = adresseLivraison;
+        }
+        
+        // Calculer explicitement le total_ttc = prix_total_ht + frais_livraison (si applicable)
+        final totalTtc = prixTotalHt + fraisLivraison;
+        
+        debugPrint('[PaymentService] Calcul total_ttc pour vente_produit:');
+        debugPrint('[PaymentService] - prix_total_ht: $prixTotalHt');
+        debugPrint('[PaymentService] - frais_livraison: $fraisLivraison');
+        debugPrint('[PaymentService] - total_ttc calculé: $totalTtc');
+        debugPrint('[PaymentService] - montant reçu: $montant');
+        
+        // Vérifier que le montant passé correspond au calcul attendu
+        // Si ce n'est pas le cas, on utilise le calcul explicite
+        final montantFinal = (montant == totalTtc) ? montant : totalTtc;
+        
+        if (montantFinal != montant) {
+          debugPrint('[PaymentService] ATTENTION: Le montant reçu ($montant) ne correspond pas au calcul ($totalTtc). Utilisation du montant calculé.');
         }
         
         return {
@@ -204,7 +236,7 @@ class PaymentService {
           'prix_unitaire': prixUnitaire,
           'prix_total_ht': prixTotalHt,
           'livraison': livraisonData,
-          'total_ttc': montant,
+          'total_ttc': montantFinal,
           'date_commande': formatDate(),
         };
 
@@ -217,37 +249,30 @@ class PaymentService {
         String? selectedJour; // lundi, mardi, etc.
         String? selectedStartTimeStr;
         String? selectedEndTimeStr;
-        String? selectedLocationType;
         
         if (rdvData != null) {
           // Récupérer le jour sélectionné (lundi, mardi, etc.)
           selectedJour = rdvData['jour']?.toString();
           selectedStartTimeStr = rdvData['heure_debut']?.toString();
           selectedEndTimeStr = rdvData['heure_fin']?.toString();
-          selectedLocationType = rdvData['location_type']?.toString();
           
           debugPrint('[PaymentService] RDV Data reçu:');
           debugPrint('[PaymentService] - jour: $selectedJour');
           debugPrint('[PaymentService] - heure_debut: $selectedStartTimeStr');
           debugPrint('[PaymentService] - heure_fin: $selectedEndTimeStr');
-          debugPrint('[PaymentService] - location_type: $selectedLocationType');
         }
         
         // Parser location qui peut être un Map ou une String JSON
+        // Le locationType vient de la configuration du service, pas de la sélection utilisateur
         final location = _parseMapOrJson(champsPersonnalises['location']);
-        final locationType = selectedLocationType ?? location?['type']?.toString() ?? 'bureau';
+        final locationType = location?['type']?.toString() ?? 'bureau';
         
         // Parser deplacement qui peut être un Map ou une String JSON
         final deplacement = _parseMapOrJson(location?['deplacement']);
         
-        // Les frais de déplacement s'appliquent seulement si :
-        // 1. Location type = domicile
-        // 2. deplacement.inclus = true
-        // 3. frais_deplacement existe et > 0
+        // Calculer les frais de déplacement : SIMPLE - si inclus alors on les ajoute
         num fraisDeplacement = 0;
-        if (locationType == 'domicile' && 
-            deplacement != null && 
-            deplacement['inclus'] == true) {
+        if (deplacement != null && deplacement['inclus'] == true) {
           final frais = _parseToNum(deplacement['frais_deplacement']);
           if (frais != null && frais > 0) {
             fraisDeplacement = frais;
@@ -266,14 +291,14 @@ class PaymentService {
           // Si aucune adresse dans location, utiliser l'adresse du client
           Map<String, dynamic>? adresseFinale = adresse;
           if (adresseFinale == null && clientAddress != null) {
-            final rue = clientAddress['adresse']?.toString() ?? '';
+            final rue = clientAddress['rue']?.toString() ?? clientAddress['adresse']?.toString() ?? '';
             final ville = clientAddress['ville']?.toString() ?? '';
             if (rue.isNotEmpty && ville.isNotEmpty) {
               adresseFinale = {
                 'rue': rue,
                 'ville': ville,
                 'commune': clientAddress['commune']?.toString() ?? '',
-                'pays': clientAddress['pays']?.toString() ?? 'Bénin',
+                'pays': clientAddress['pays']?.toString() ?? 'Gabon',
               };
             }
           }
@@ -326,20 +351,18 @@ class PaymentService {
           rendezVousData['frais_deplacement'] = fraisDeplacement;
         }
         
-        // Calculer explicitement le total_ttc pour s'assurer de la cohérence
-        // total_ttc = prix_rdv + frais_deplacement (si applicable)
+        // Calculer explicitement le total_ttc : prix_rdv + frais_deplacement (si applicable)
         final totalTtc = prixRdv + fraisDeplacement;
         
-        // Vérifier que le montant passé correspond au calcul attendu
-        // Si ce n'est pas le cas, on utilise le calcul explicite
-        final montantFinal = (montant == prixRdv + fraisDeplacement) ? montant : totalTtc;
-        
-        debugPrint('[PaymentService] Calcul total_ttc:');
+        debugPrint('[PaymentService] ===== Calcul total_ttc pour prise_rdv =====');
+        debugPrint('[PaymentService] - locationType (config): $locationType');
         debugPrint('[PaymentService] - prix_rdv: $prixRdv');
         debugPrint('[PaymentService] - frais_deplacement: $fraisDeplacement');
         debugPrint('[PaymentService] - total_ttc calculé: $totalTtc');
-        debugPrint('[PaymentService] - montant reçu: $montant');
-        debugPrint('[PaymentService] - montant final utilisé: $montantFinal');
+        debugPrint('[PaymentService] - montant reçu en paramètre: $montant');
+        
+        // TOUJOURS utiliser le totalTtc calculé pour garantir la cohérence avec l'API
+        final montantFinal = totalTtc;
         
         final recuPaiement = {
           'type_paiement': 'service',
@@ -361,13 +384,40 @@ class PaymentService {
         final unitePrix = champsPersonnalises['unite_prix']?.toString() ?? 'forfait';
         final prix = _parseToNum(champsPersonnalises['prix']) ?? 0;
         
+        // Construire options_supplementaires avec le jour et le créneau sélectionnés
+        final optionsSupplementaires = <Map<String, dynamic>>[];
+        
+        // Ajouter le jour et le créneau sélectionnés comme options
+        if (interventionData != null) {
+          final jour = interventionData['jour']?.toString();
+          final heureDebut = interventionData['heure_debut']?.toString();
+          final heureFin = interventionData['heure_fin']?.toString();
+          
+          if (jour != null && jour.isNotEmpty) {
+            // Formater le nom du jour (capitaliser la première lettre)
+            final jourFormate = jour[0].toUpperCase() + jour.substring(1);
+            optionsSupplementaires.add({
+              'nom': 'Jour: $jourFormate',
+              'prix': 0,
+            });
+          }
+          
+          if (heureDebut != null && heureFin != null && 
+              heureDebut.isNotEmpty && heureFin.isNotEmpty) {
+            optionsSupplementaires.add({
+              'nom': 'Créneau: $heureDebut - $heureFin',
+              'prix': 0,
+            });
+          }
+        }
+        
         Map<String, dynamic> detailsPrestation;
         if (unitePrix == 'forfait') {
           detailsPrestation = {
             'unite_prix': 'forfait',
             'quantite': 1,
             'prix_base': prix,
-            'options_supplementaires': [],
+            'options_supplementaires': optionsSupplementaires,
           };
         } else if (unitePrix == 'par_m2') {
           final surfaceM2 = _parseToNum(champsPersonnalises['surface_m2']) ?? 1;
@@ -377,7 +427,7 @@ class PaymentService {
             'surface_m2': surfaceM2,
             'prix_par_m2': prixParM2,
             'prix_base': prixParM2 * surfaceM2,
-            'options_supplementaires': [],
+            'options_supplementaires': optionsSupplementaires,
           };
         } else {
           // par_heure ou par_unite
@@ -387,57 +437,93 @@ class PaymentService {
             'quantite': quantite,
             'prix_unitaire': prix,
             'prix_base': prix * quantite,
-            'options_supplementaires': [],
+            'options_supplementaires': optionsSupplementaires,
           };
         }
         
-        // Récupérer l'adresse d'intervention depuis les champs personnalisés si disponible
-        // Parser adresse_intervention qui peut être un Map ou une String JSON
-        Map<String, dynamic>? adresseIntervention = _parseMapOrJson(champsPersonnalises['adresse_intervention']);
+        debugPrint('[PaymentService] ===== Construction prestation_service =====');
+        debugPrint('[PaymentService] clientAddress reçu: $clientAddress');
         
-        // Si aucune adresse dans champsPersonnalises, utiliser l'adresse du client
-        if (adresseIntervention == null && clientAddress != null) {
-          final rue = clientAddress['adresse']?.toString() ?? '';
+        // Utiliser l'adresse d'intervention fournie par le composant
+        Map<String, dynamic> adresseInterventionData;
+        if (clientAddress != null && clientAddress.isNotEmpty) {
+          // Utiliser l'adresse fournie (depuis le composant PrestationServiceRecapWidget)
+          final rue = clientAddress['rue']?.toString() ?? '';
           final ville = clientAddress['ville']?.toString() ?? '';
-          if (rue.isNotEmpty && ville.isNotEmpty) {
-            adresseIntervention = {
-              'rue': rue,
-              'ville': ville,
-              'commune': clientAddress['commune']?.toString() ?? '',
-              'pays': clientAddress['pays']?.toString() ?? 'Bénin',
-            };
+          
+          debugPrint('[PaymentService] Adresse depuis composant - rue: $rue, ville: $ville');
+          
+          // Vérifier que rue et ville ne sont pas vides
+          if (rue.isEmpty || ville.isEmpty) {
+            debugPrint('[PaymentService] ERREUR: Rue ou ville vide dans clientAddress');
+            throw Exception('L\'adresse d\'intervention doit contenir au moins la rue et la ville');
           }
+          
+          adresseInterventionData = {
+            'rue': rue,
+            'ville': ville,
+            'commune': clientAddress['commune']?.toString() ?? '',
+            'pays': clientAddress['pays']?.toString() ?? 'Gabon',
+          };
+        } else {
+          debugPrint('[PaymentService] ERREUR: clientAddress est null ou vide');
+          throw Exception('L\'adresse d\'intervention est requise pour une prestation de service');
         }
         
-        // Vérifier si on a une adresse valide (rue et ville non vides)
-        final hasValidAddress = adresseIntervention != null &&
-            (adresseIntervention['rue']?.toString() ?? '').isNotEmpty &&
-            (adresseIntervention['ville']?.toString() ?? '').isNotEmpty;
+        debugPrint('[PaymentService] adresseInterventionData: $adresseInterventionData');
         
-        final adresseInterventionData = hasValidAddress
-            ? Map<String, dynamic>.from(adresseIntervention as Map)
-            : {
-                'rue': clientAddress?['adresse']?.toString() ?? '',
-                'ville': clientAddress?['ville']?.toString() ?? '',
-                'commune': clientAddress?['commune']?.toString() ?? '',
-                'pays': clientAddress?['pays']?.toString() ?? 'Bénin',
-              };
+        // Construire les données d'intervention
+        final interventionMap = <String, dynamic>{
+          'adresse_intervention': adresseInterventionData,
+        };
         
-        return {
+        // Utiliser les données fournies par le composant (jour, créneau, date calculée)
+        if (interventionData != null) {
+          if (interventionData['date_prestation'] != null) {
+            final datePrestation = interventionData['date_prestation'] as DateTime;
+            interventionMap['date_prestation'] = 
+                '${datePrestation.year}-${datePrestation.month.toString().padLeft(2, '0')}-${datePrestation.day.toString().padLeft(2, '0')}';
+          } else {
+            interventionMap['date_prestation'] = 
+                DateTime.now().add(const Duration(days: 1)).toIso8601String().split('T')[0];
+          }
+          
+          // Ajouter les heures depuis le créneau sélectionné
+          if (interventionData['heure_debut'] != null) {
+            interventionMap['heure_debut'] = interventionData['heure_debut']?.toString();
+          }
+          if (interventionData['heure_fin'] != null) {
+            interventionMap['heure_fin'] = interventionData['heure_fin']?.toString();
+          }
+        } else {
+          // Fallback si aucune donnée n'est fournie
+          interventionMap['date_prestation'] = 
+              DateTime.now().add(const Duration(days: 1)).toIso8601String().split('T')[0];
+        }
+        
+        final recuPaiement = {
           'type_paiement': 'service',
           'type_service': 'prestation_service',
           'service_id': serviceId,
           'details_prestation': detailsPrestation,
-          'intervention': {
-            'date_prestation': DateTime.now().add(const Duration(days: 1)).toIso8601String().split('T')[0],
-            'adresse_intervention': adresseInterventionData,
-          },
+          'intervention': interventionMap,
           'prix_base': detailsPrestation['prix_base'] as num,
           'prix_options': 0,
           'prix_total_ht': montant,
           'total_ttc': montant,
           'date_commande': formatDate(),
         };
+        
+        debugPrint('[PaymentService] ===== recu_paiement final pour prestation_service =====');
+        debugPrint('[PaymentService] details_prestation: ${jsonEncode(detailsPrestation)}');
+        debugPrint('[PaymentService] details_prestation.options_supplementaires type: ${detailsPrestation['options_supplementaires'].runtimeType}');
+        debugPrint('[PaymentService] details_prestation.options_supplementaires valeur: ${detailsPrestation['options_supplementaires']}');
+        debugPrint('[PaymentService] intervention: ${jsonEncode(interventionMap)}');
+        debugPrint('[PaymentService] intervention.adresse_intervention.rue: ${adresseInterventionData['rue']}');
+        debugPrint('[PaymentService] intervention.adresse_intervention.ville: ${adresseInterventionData['ville']}');
+        debugPrint('[PaymentService] recu_paiement complet: ${jsonEncode(recuPaiement)}');
+        
+        return recuPaiement;
 
       default:
         // Fallback pour types inconnus

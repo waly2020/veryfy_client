@@ -47,21 +47,8 @@ class _VerifyEmail2FAPageState extends State<VerifyEmail2FAPage> {
     });
 
     try {
-      // Vérifier d'abord si l'utilisateur existe déjà dans Firebase
-      final signInMethods = await _firebaseAuth.fetchSignInMethodsForEmail(widget.email);
-      
-      if (signInMethods.isNotEmpty) {
-        // L'utilisateur existe déjà dans Firebase
-        // On ne peut pas créer un nouveau compte, donc on ne peut pas utiliser cette méthode
-        // Suggérer d'utiliser SMS ou retourner en arrière
-        setState(() {
-          _isLoading = false;
-          _errorMessage = 'Cet email est déjà utilisé dans Firebase. Veuillez utiliser la méthode SMS si disponible.';
-        });
-        return;
-      }
-
-      // L'utilisateur n'existe pas, créer un compte temporaire
+      // Créer un compte temporaire (ou se connecter si déjà existant)
+      // Si l'email existe déjà, on gérera l'erreur dans le catch
       final userCredential = await _firebaseAuth.createUserWithEmailAndPassword(
         email: widget.email,
         password: 'temp_password_${DateTime.now().millisecondsSinceEpoch}',
@@ -82,7 +69,6 @@ class _VerifyEmail2FAPageState extends State<VerifyEmail2FAPage> {
       debugPrint('[VerifyEmail2FA] Erreur Firebase Auth: ${e.message}');
       
       if (e.code == 'email-already-in-use') {
-        // Double vérification au cas où fetchSignInMethodsForEmail n'aurait pas fonctionné
         setState(() {
           _isLoading = false;
           _errorMessage = 'Cet email est déjà utilisé dans Firebase. Veuillez utiliser la méthode SMS si disponible.';

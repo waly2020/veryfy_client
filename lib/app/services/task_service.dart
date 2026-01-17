@@ -85,4 +85,43 @@ class TaskService {
       body: response,
     );
   }
+
+  /// Ajoute un commentaire à une tâche.
+  /// 
+  /// Paramètres:
+  /// - [taskId] : ID de la tâche
+  /// - [contenu] : Contenu du commentaire (max 1000 caractères)
+  /// - [commentableType] : Type d'auteur (ex: "App\\Models\\Client")
+  /// - [commentableId] : ID de l'auteur du commentaire
+  Future<Map<String, dynamic>> addCommentToTask({
+    required int taskId,
+    required String contenu,
+    required String commentableType,
+    required int commentableId,
+  }) async {
+    final response = await _apiClient.post(
+      '/commentaires/tache/$taskId',
+      body: {
+        'contenu': contenu,
+        'commentable_type': commentableType,
+        'commentable_id': commentableId,
+      },
+    );
+
+    if (response['success'] != true) {
+      final message = response['message'] ?? "Impossible d'ajouter le commentaire";
+      throw ApiException(message: message, statusCode: 400, body: response);
+    }
+
+    final data = response['data'] ?? response['commentaire'];
+    if (data is Map<String, dynamic>) {
+      return data;
+    }
+
+    throw ApiException(
+      message: 'La réponse du commentaire est invalide',
+      statusCode: 500,
+      body: response,
+    );
+  }
 }
