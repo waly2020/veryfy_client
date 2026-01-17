@@ -7,6 +7,7 @@ class EnterpriseService {
   final ApiClient _apiClient;
 
   /// Récupère la liste paginée des entreprises.
+  /// Retourne la réponse complète avec data (liste) et pagination.
   Future<Map<String, dynamic>> fetchEnterprises({int page = 1, int perPage = 10}) async {
     final response = await _apiClient.get(
       '/entreprises',
@@ -21,7 +22,8 @@ class EnterpriseService {
       throw ApiException(message: message, statusCode: 400, body: response);
     }
 
-    return response['data'] as Map<String, dynamic>? ?? {};
+    // La nouvelle structure est : {success: true, data: [...], pagination: {...}}
+    return response;
   }
 
   /// Récupère les détails d'une entreprise.
@@ -91,29 +93,29 @@ class EnterpriseService {
       throw ApiException(message: message, statusCode: 400, body: response);
     }
 
-    final data = response['services'] ?? response['data'];
-    if (data is Map<String, dynamic>) {
-      final list = data['data'] as List?;
-      if (list != null) {
-        return list
-            .whereType<dynamic>()
-            .map<Map<String, dynamic>>((item) => item is Map<String, dynamic>
-                ? item
-                : Map<String, dynamic>.from((item as Map).cast()))
-            .toList();
-      }
+    // La structure est : {success: true, data: {entreprise: {...}, services: {data: [...], links: {...}, meta: {...}}}}
+    final responseData = response['data'] as Map<String, dynamic>?;
+    if (responseData == null) {
+      return const [];
     }
 
-    if (data is List) {
-      return data
-          .whereType<dynamic>()
-          .map<Map<String, dynamic>>((item) => item is Map<String, dynamic>
-              ? item
-              : Map<String, dynamic>.from((item as Map).cast()))
-          .toList();
+    // Récupérer les services depuis data.services.data
+    final servicesData = responseData['services'] as Map<String, dynamic>?;
+    if (servicesData == null) {
+      return const [];
     }
 
-    return const [];
+    final servicesList = servicesData['data'] as List?;
+    if (servicesList == null) {
+      return const [];
+    }
+
+    return servicesList
+        .whereType<dynamic>()
+        .map<Map<String, dynamic>>((item) => item is Map<String, dynamic>
+            ? item
+            : Map<String, dynamic>.from((item as Map).cast()))
+        .toList();
   }
 
   /// Récupère l'entreprise avec ses services en un seul appel.
